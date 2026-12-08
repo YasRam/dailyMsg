@@ -39,7 +39,17 @@ webpush.setVapidDetails(
   env("VAPID_PRIVATE_KEY"),
 );
 
-const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+// New projects expose SUPABASE_SECRET_KEYS (JSON dict); older ones the legacy service role JWT.
+function serviceKey(): string {
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
+    const key = keys.default ?? Object.values(keys)[0];
+    if (key) return key;
+  } catch { /* fall through */ }
+  return env("SUPABASE_SERVICE_ROLE_KEY");
+}
+
+const admin = createClient(env("SUPABASE_URL"), serviceKey(), {
   auth: { persistSession: false },
 });
 

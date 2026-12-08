@@ -69,6 +69,7 @@ npx supabase secrets set \
   RECEIVER_NOTIFY_HOUR=8
 
 npx supabase functions deploy push --no-verify-jwt
+# (or deploy from Dashboard → Edge Functions, then turn OFF "Verify JWT" in its Settings)
 ```
 > `--no-verify-jwt` مطلوب عشان الـ cron بينادي الفانكشن من غير JWT. الفانكشن بتعمل التحقق بنفسها: بتشيك على `x-cron-secret` لنداءات الـ cron، وعلى `auth.getUser` لنداءات اليوزرز.
 
