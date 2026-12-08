@@ -1,23 +1,25 @@
-import type { RevealKind } from "../lib/api";
+import type { ReactNode } from "react";
 
 interface MessageCardProps {
-  body: string | null;
-  kind: RevealKind;
-  date?: string;
+  emoji: string;
+  loading?: boolean;
+  children?: ReactNode;
+  footer?: ReactNode;
 }
 
-export function MessageCard({ body, kind, date }: MessageCardProps) {
+/** The white card shell used under the scratch foil and once opened. */
+export function MessageCard({ emoji, loading, children, footer }: MessageCardProps) {
   return (
-    <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-3xl border border-brand-100 bg-white p-8 text-center shadow-sm">
+    <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-3xl border border-brand-100 bg-white p-6 text-center shadow-sm">
       <span className="text-4xl" aria-hidden>
-        {kind === "bonus" ? "🎁" : "💌"}
+        {emoji}
       </span>
-      {body ? (
-        <p className="whitespace-pre-wrap text-xl leading-relaxed font-semibold text-stone-800">{body}</p>
-      ) : (
+      {loading ? (
         <span className="h-6 w-6 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+      ) : (
+        children
       )}
-      {date && <span className="text-sm text-stone-400">{date}</span>}
+      {footer}
     </div>
   );
 }

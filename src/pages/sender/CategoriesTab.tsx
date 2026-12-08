@@ -1,0 +1,163 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { api, errorText, type Category, type Delivery } from "../../lib/api";
+import { FullScreenSpinner } from "../../components/Layout";
+
+const DELIVERY: Record<Delivery, { label: string; hint: string }> = {
+  scratch: { label: "كارت تخربشه", hint: "يظهرلها كارت كل يوم في الأبلكيشن" },
+  notification: { label: "إشعار ١٠ الصبح", hint: "توصلها كإشعار من غير خربشة" },
+  banner: { label: "جملة ثابتة فوق", hint: "تظهر فوق في الصفحة وتتبدل كل يوم" },
+};
+
+export function CategoriesTab() {
+  const categories = useQuery({ queryKey: ["categories"], queryFn: api.listCategories });
+
+  if (categories.isLoading) return <FullScreenSpinner />;
+  if (categories.isError) return <p className="text-center text-stone-500">{errorText(categories.error)}</p>;
+
+  return (
+    <>
+      <CategoryForm />
+      <ul className="flex flex-col gap-3">
+        {categories.data!.map((c) => (
+          <CategoryRow key={c.id} category={c} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function CategoryRow({ category }: { category: Category }) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <li>
+        <CategoryForm category={category} onDone={() => setEditing(false)} />
+      </li>
+    );
+  }
+  return (
+    <li className={`flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ${category.is_active ? "" : "opacity-50"}`}>
+      <span className="text-3xl">{category.emoji}</span>
+      <div className="flex-1">
+        <p className="font-bold">
+          {category.name} {!category.is_active && <span className="text-xs text-stone-400">(متوقف)</span>}
+        </p>
+        <p className="text-xs text-stone-500">{DELIVERY[category.delivery].label}</p>
+        {category.fallback_text && (
+          <p className="text-xs text-stone-400">لو فاضي: «{category.fallback_text}»</p>
+        )}
+      </div>
+      <button type="button" onClick={() => setEditing(true)} className="text-sm text-stone-500 hover:text-stone-800">
+        تعديل
+      </button>
+    </li>
+  );
+}
+
+function CategoryForm({ category, onDone }: { category?: Category; onDone?: () => void }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(category?.name ?? "");
+  const [emoji, setEmoji] = useState(category?.emoji ?? "");
+  const [delivery, setDelivery] = useState<Delivery>(category?.delivery ?? "scratch");
+  const [fallback, setFallback] = useState(category?.fallback_text ?? "");
+  const [active, setActive] = useState(category?.is_active ?? true);
+
+  const save = useMutation({
+    mutationFn: () =>
+      api.saveCategory({
+        id: category?.id,
+        name: name.trim(),
+        emoji: emoji.trim(),
+        delivery,
+        fallback_text: fallback.trim() || null,
+        is_active: active,
+      }),
+    onSuccess: () => {
+      toast.success(category ? "اتعدّل ✅" : "القسم اتضاف 🎉");
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      if (!category) {
+        setName("");
+        setEmoji("");
+        setFallback("");
+        setDelivery("scratch");
+      }
+      onDone?.();
+    },
+    onError: (error) => toast.error(errorText(error)),
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim()) save.mutate();
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-sm">
+      <h2 className="font-bold">{category ? "تعديل القسم" : "قسم جديد ➕"}</h2>
+      <div className="flex gap-2">
+        <input
+          value={emoji}
+          onChange={(e) => setEmoji(e.target.value)}
+          placeholder="📸"
+          maxLength={4}
+          className="w-16 rounded-xl border border-stone-200 px-3 py-2 text-center text-xl outline-none focus:border-brand-500"
+          aria-label="إيموجي"
+        />
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={40}
+          placeholder="اسم القسم (مثلاً: صورة، ذكرى، نكتة)"
+          className="flex-1 rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
+        />
+      </div>
+
+      <fieldset className="grid gap-2 sm:grid-cols-3">
+        {(Object.keys(DELIVERY) as Delivery[]).map((d) => (
+          <label
+            key={d}
+            className={`cursor-pointer rounded-xl border p-3 text-sm ${
+              delivery === d ? "border-brand-600 bg-brand-50" : "border-stone-200"
+            }`}
+          >
+            <input type="radio" name="delivery" value={d} checked={delivery === d} onChange={() => setDelivery(d)} className="sr-only" />
+            <span className="block font-bold">{DELIVERY[d].label}</span>
+            <span className="text-xs text-stone-500">{DELIVERY[d].hint}</span>
+          </label>
+        ))}
+      </fieldset>
+
+      {delivery !== "banner" && (
+        <input
+          value={fallback}
+          onChange={(e) => setFallback(e.target.value)}
+          placeholder="لو مفيش حاجة في الطابور، يظهر إيه؟ (سيبه فاضي = مايظهرش حاجة)"
+          className="rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-brand-500"
+        />
+      )}
+
+      <div className="flex items-center gap-3">
+        {category && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            شغّال
+          </label>
+        )}
+        {onDone && (
+          <button type="button" onClick={onDone} className="ms-auto text-sm text-stone-500">
+            إلغاء
+          </button>
+        )}
+        <button
+          disabled={save.isPending || !name.trim()}
+          className={`${onDone ? "" : "ms-auto"} rounded-xl bg-brand-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-40`}
+        >
+          {category ? "حفظ" : "ضيف القسم"}
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -15,8 +15,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectRegister: "auto",
       manifest: {
-        name: "رسالة اليوم",
-        short_name: "رسالة اليوم",
+        name: "لسارة 💌",
+        short_name: "لسارة",
         description: "كل يوم رسالة جديدة مستخبية تحت كارت تخربشه",
         lang: "ar",
         dir: "rtl",

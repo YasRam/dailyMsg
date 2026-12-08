@@ -1,13 +1,16 @@
 // Edge Function: push
 // ---------------------------------------------------------------
-// Two ways to call it:
-//  1) pg_cron every hour  → { event: "tick" }  + header x-cron-secret
-//       - at SENDER_REMINDER_HOUR (Cairo)  → remind sender to write
-//       - at RECEIVER_NOTIFY_HOUR (Cairo)  → tell receiver today's card arrived
+//  1) pg_cron every hour → { event: "tick" } + header x-cron-secret
+//       - RECEIVER_NOTIFY_HOUR (Cairo): Sara's morning push (text from the
+//         "notification" categories) + important-date reminders to both
+//         (10 days before and on the day)
+//       - SENDER_REMINDER_HOUR (Cairo): remind the sender which categories
+//         have nothing ready for tomorrow
 //     Optional { force: "sender" | "receiver" } to test immediately.
 //  2) From the app (no accounts):
-//       - receiver page → { event: "message_opened", kind } → notifies sender
-//       - sender page   → { event: "bonus_granted" }        → notifies receiver
+//       - { event: "message_opened", category } → sender
+//       - { event: "comment_added", category, body } → sender
+//       - { event: "bonus_granted", category } → receiver
 //
 // Deploy with:  supabase functions deploy push --no-verify-jwt
 // ---------------------------------------------------------------
@@ -29,7 +32,8 @@ const env = (key: string, fallback?: string) => {
 };
 
 const SENDER_REMINDER_HOUR = Number(env("SENDER_REMINDER_HOUR", "21"));
-const RECEIVER_NOTIFY_HOUR = Number(env("RECEIVER_NOTIFY_HOUR", "8"));
+const RECEIVER_NOTIFY_HOUR = Number(env("RECEIVER_NOTIFY_HOUR", "10"));
+const RECEIVER_NAME = env("RECEIVER_NAME", "سارة");
 const APP_URL = env("APP_URL", "/");
 
 webpush.setVapidDetails(
@@ -64,7 +68,6 @@ const json = (data: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-// ---------- Cairo time helpers ----------
 const cairoHour = () =>
   Number(
     new Intl.DateTimeFormat("en-US", {
@@ -74,10 +77,7 @@ const cairoHour = () =>
     }).format(new Date()),
   );
 
-const cairoDate = (offsetDays = 0) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(
-    new Date(Date.now() + offsetDays * 86_400_000),
-  ); // YYYY-MM-DD
+const clip = (text: string, max = 120) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 // ---------- Push ----------
 async function sendTo(role: Role, payload: PushPayload) {
@@ -100,7 +100,6 @@ async function sendTo(role: Role, payload: PushPayload) {
         sent++;
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
-        // subscription expired / revoked → clean up
         if (status === 404 || status === 410) {
           await admin.from("push_subscriptions").delete().eq("id", s.id);
         } else {
@@ -112,27 +111,74 @@ async function sendTo(role: Role, payload: PushPayload) {
   return { sent };
 }
 
-async function remindSender() {
-  const { data: stats } = await admin.rpc("queue_stats", { p_date: cairoDate(1) });
-  const ready = Number(stats?.ready ?? 0);
+// ---------- Scheduled jobs ----------
+interface MorningText { emoji: string; name: string; body: string }
+interface DueEvent { title: string; emoji: string; days_left: number; years: number | null }
+
+async function morningForSara() {
+  const { data } = await admin.rpc("take_morning_notifications");
+  const texts = (data ?? []) as MorningText[];
+
+  const results = [];
+  if (texts.length === 0) {
+    results.push(
+      await sendTo("receiver", {
+        title: `صباح الخير يا ${RECEIVER_NAME} ☀️`,
+        body: "كروت النهارده وصلت، ادخلي اخربشيها ✨",
+        url: "/",
+        tag: "morning",
+      }),
+    );
+  } else {
+    for (const [i, t] of texts.entries()) {
+      results.push(
+        await sendTo("receiver", {
+          title: `صباح الخير يا ${RECEIVER_NAME} ${t.emoji}`,
+          body: clip(t.body, 240),
+          url: "/",
+          tag: `morning-${i}`,
+        }),
+      );
+    }
+  }
+  return results;
+}
+
+async function eventReminders() {
+  const { data } = await admin.rpc("due_event_reminders");
+  const events = (data ?? []) as DueEvent[];
+  const results = [];
+
+  for (const e of events) {
+    const isToday = e.days_left === 0;
+    const anniversary = e.years && e.years > 0 ? ` (${e.years} سنة)` : "";
+    const payload = (role: Role): PushPayload => ({
+      title: isToday ? `النهارده ${e.title} ${e.emoji}` : `فاضل ١٠ أيام على ${e.title} ${e.emoji}`,
+      body: isToday
+        ? `يوم حلو${anniversary} — كل سنة وإحنا مع بعض 🤍`
+        : role === "sender"
+          ? "لسه فيه وقت تجهّز حاجة حلوة 😉"
+          : "العد التنازلي بدأ ⏳",
+      url: role === "sender" ? "/sender" : "/",
+      tag: `event-${e.title}`,
+    });
+    results.push(await sendTo("receiver", payload("receiver")), await sendTo("sender", payload("sender")));
+  }
+  return results;
+}
+
+async function eveningForSender() {
+  const { data } = await admin.rpc("empty_categories_tomorrow");
+  const empty = (data ?? []) as string[];
   return sendTo("sender", {
-    title: ready === 0 ? "مفيش رسالة لبكرة ✍️" : "رسالة بكرة 💌",
-    body:
-      ready === 0
-        ? "اكتب رسالة دلوقتي، وإلا هتتبعت صباح الخير الافتراضية."
-        : `عندك ${ready} ${ready === 1 ? "رسالة جاهزة" : "رسايل جاهزة"}. تحب تضيف واحدة جديدة؟`,
+    title: empty.length ? "بكرة ناقصه حاجات ✍️" : "بكرة جاهز 💌",
+    body: empty.length
+      ? `مفيش حاجة جاهزة في: ${empty.join("، ")}`
+      : `كل حاجة جاهزة لـ${RECEIVER_NAME}. تحب تضيف حاجة كمان؟`,
     url: "/sender",
     tag: "sender-reminder",
   });
 }
-
-const notifyReceiverDaily = () =>
-  sendTo("receiver", {
-    title: "رسالتك النهارده وصلت 💌",
-    body: "ادخلي اخربشي الكارت وشوفي مكتوب فيه إيه ✨",
-    url: "/",
-    tag: "daily-card",
-  });
 
 // ---------- Handler ----------
 Deno.serve(async (req) => {
@@ -141,6 +187,7 @@ Deno.serve(async (req) => {
 
   const payload = await req.json().catch(() => ({}));
   const event = payload?.event as string | undefined;
+  const category = typeof payload?.category === "string" ? payload.category : "";
 
   // 1) cron tick
   if (event === "tick") {
@@ -151,24 +198,36 @@ Deno.serve(async (req) => {
     const force = payload?.force as Role | undefined;
     const result: Record<string, unknown> = { hour };
 
-    if (force === "sender" || (!force && hour === SENDER_REMINDER_HOUR)) {
-      result.sender = await remindSender();
-    }
     if (force === "receiver" || (!force && hour === RECEIVER_NOTIFY_HOUR)) {
-      result.receiver = await notifyReceiverDaily();
+      result.morning = await morningForSara();
+      result.events = await eventReminders();
+    }
+    if (force === "sender" || (!force && hour === SENDER_REMINDER_HOUR)) {
+      result.sender = await eveningForSender();
     }
     return json(result);
   }
 
-  // 2) app events (no accounts — the page tells us what happened)
+  // 2) app events
   if (event === "message_opened") {
-    const isBonus = payload?.kind === "bonus";
     return json(
       await sendTo("sender", {
-        title: isBonus ? "الرسالة الزيادة اتفتحت 🎁" : "رسالتك اتفتحت 💖",
-        body: "خربشت الكارت وقرت رسالتك.",
+        title: `${RECEIVER_NAME} فتحت ${category || "الكارت"} 💖`,
+        body: "خربشت الكارت وشافته.",
         url: "/sender",
-        tag: "message-opened",
+        tag: "opened",
+      }),
+    );
+  }
+
+  if (event === "comment_added") {
+    const body = typeof payload?.body === "string" ? payload.body : "";
+    return json(
+      await sendTo("sender", {
+        title: `${RECEIVER_NAME} علّقت على ${category || "الكارت"} 💬`,
+        body: clip(body) || "كتبتلك كومنت.",
+        url: "/sender",
+        tag: "comment",
       }),
     );
   }
@@ -176,7 +235,7 @@ Deno.serve(async (req) => {
   if (event === "bonus_granted") {
     return json(
       await sendTo("receiver", {
-        title: "فيه رسالة زيادة مستنياكي 🎁",
+        title: `فيه ${category || "حاجة"} زيادة مستنياكي 🎁`,
         body: "اتفتحلك كارت إضافي، ادخلي اخربشيه.",
         url: "/",
         tag: "bonus",

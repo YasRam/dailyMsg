@@ -5,22 +5,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, errorText, notify, type Card } from "../lib/api";
 import { ScratchCard } from "./ScratchCard";
 import { MessageCard } from "./MessageCard";
+import { CardContent } from "./CardContent";
+import { CommentBox } from "./CommentBox";
 
 export function RevealableCard({ card }: { card: Card }) {
   const queryClient = useQueryClient();
-  const [body, setBody] = useState(card.body);
+  const [opened, setOpened] = useState<Card | null>(card.opened_at ? card : null);
   const [done, setDone] = useState(Boolean(card.opened_at));
   const opening = useRef(false);
 
-  // On the first stroke: mark opened server-side and fetch the body.
-  // The body is never sent to the browser before this, so no peeking.
+  // First stroke: mark opened and fetch the content (never sent before → no peeking).
   const handleStart = async () => {
-    if (opening.current || body) return;
+    if (opening.current || opened) return;
     opening.current = true;
     try {
       const result = await api.openReveal(card.id);
-      setBody(result.body);
-      if (result.first_open) notify("message_opened", { kind: card.kind });
+      setOpened(result);
+      if (result.first_open) notify("message_opened", { category: card.category.name });
     } catch (error) {
       opening.current = false;
       toast.error(errorText(error));
@@ -30,19 +31,31 @@ export function RevealableCard({ card }: { card: Card }) {
   const handleComplete = () => {
     setDone(true);
     confetti({ particleCount: 120, spread: 75, origin: { y: 0.6 }, colors: ["#e11d48", "#fb7185", "#fecdd3", "#fbbf24"] });
-    queryClient.invalidateQueries({ queryKey: ["today"] });
     queryClient.invalidateQueries({ queryKey: ["archive"] });
   };
 
-  if (done) return <MessageCard body={body} kind={card.kind} />;
+  const content = opened ? <CardContent body={opened.body} url={opened.url} meta={opened.meta} /> : null;
+
+  if (done && opened) {
+    return (
+      <MessageCard
+        emoji={card.category.emoji}
+        footer={<CommentBox revealId={card.id} categoryName={card.category.name} initial={opened.comments} />}
+      >
+        {content}
+      </MessageCard>
+    );
+  }
 
   return (
     <ScratchCard
       onScratchStart={handleStart}
       onComplete={handleComplete}
-      label={card.kind === "bonus" ? "رسالة زيادة 🎁 اخربشي" : "اخربشي هنا ✨"}
+      label={`${card.kind === "bonus" ? "زيادة 🎁 " : ""}اخربشي هنا ✨`}
     >
-      <MessageCard body={body} kind={card.kind} />
+      <MessageCard emoji={card.category.emoji} loading={!opened}>
+        {content}
+      </MessageCard>
     </ScratchCard>
   );
 }

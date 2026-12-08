@@ -12,13 +12,13 @@ export function Layout({ role, children }: { role: Role; children: ReactNode }) 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-6 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">
-          {role === "sender" ? "رسايلي ✍️" : "رسالة اليوم 💌"}
+        <h1 className="text-xl font-extrabold text-brand-700">
+          {role === "sender" ? "لوحة سارة ✍️" : "💌"}
         </h1>
         {role === "receiver" && (
           <nav className="flex gap-2">
             <NavLink to="/" end className={navClass}>النهارده</NavLink>
-            <NavLink to="/archive" className={navClass}>الأرشيف</NavLink>
+            <NavLink to="/archive" className={navClass}>ذكرياتنا</NavLink>
           </nav>
         )}
       </header>

@@ -1,46 +1,114 @@
 import { supabase } from "./supabase";
 
 export type Role = "sender" | "receiver";
+export type Delivery = "scratch" | "notification" | "banner";
 export type RevealKind = "daily" | "bonus";
+
+export interface CategoryRef {
+  id: number;
+  name: string;
+  emoji: string;
+  delivery: Delivery;
+}
+
+export interface Comment {
+  id: number;
+  author: Role;
+  body: string;
+  created_at: string;
+}
+
+export interface ItemMeta {
+  title?: string;
+  thumbnail?: string;
+}
 
 export interface Card {
   id: number;
   kind: RevealKind;
   reveal_date: string;
   opened_at: string | null;
+  category: CategoryRef;
   body: string | null;
+  url: string | null;
+  meta: ItemMeta | null;
   is_fallback: boolean;
+  comments: Comment[];
+}
+
+export interface EventOccurrence {
+  id: number;
+  title: string;
+  emoji: string;
+  event_date: string;
+  yearly: boolean;
+  next_date: string;
+  days_left: number;
+  years: number | null;
+}
+
+export interface EventRow {
+  id: number;
+  title: string;
+  emoji: string;
+  event_date: string;
+  yearly: boolean;
 }
 
 export interface TodayState {
-  daily: Card;
-  bonus_pending: Card | null;
-  bonus_available: number;
+  cards: Card[];
+  bonus_pending: Card[];
+  bonus_available: { category_id: number; name: string; emoji: string; count: number }[];
+  banner: { body: string; emoji: string } | null;
+  events: EventOccurrence[];
 }
 
-export interface QueueStats {
-  for_date: string;
-  ready: number;
+export interface ArchiveDay {
+  date: string;
+  items: Card[];
+}
+
+export interface Category extends CategoryRef {
+  fallback_text: string | null;
+  sort_order: number;
+  is_active: boolean;
+  ready_tomorrow: number;
   undated: number;
   unused_bonus: number;
   today_opened: boolean;
 }
 
-export interface MessageRow {
+export interface Item {
   id: number;
-  body: string;
+  category_id: number;
+  body: string | null;
+  url: string | null;
+  meta: ItemMeta;
   scheduled_for: string | null;
   is_fallback: boolean;
   created_at: string;
-  reveal: Pick<Card, "id" | "kind" | "reveal_date" | "opened_at"> | null;
+  reveal: {
+    id: number;
+    kind: RevealKind;
+    reveal_date: string;
+    opened_at: string | null;
+    comments: Comment[];
+  } | null;
+}
+
+export interface NewItem {
+  body: string | null;
+  url: string | null;
+  meta?: ItemMeta;
+  scheduled_for: string | null;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  no_messages: "مفيش رسايل من غير تاريخ كفاية في الطابور.",
-  no_bonus: "مفيش رسالة زيادة متاحة دلوقتي.",
-  forbidden: "مش مسموح لك تعمل ده.",
+  no_messages: "مفيش حاجات من غير تاريخ كفاية في القسم ده.",
+  no_bonus: "مفيش حاجة زيادة متاحة دلوقتي.",
+  forbidden: "مينفعش.",
   not_found: "مش موجود.",
-  locked: "الرسالة دي اتفتحت خلاص، مينفعش تتعدّل أو تتمسح.",
+  locked: "دي اتفتحت خلاص، مينفعش تتعدّل أو تتمسح.",
 };
 
 export function errorText(error: unknown): string {
@@ -55,28 +123,60 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 }
 
 export const api = {
-  // receiver
+  // Sara
   getToday: () => rpc<TodayState>("get_today"),
-  openReveal: (id: number) =>
-    rpc<Card & { first_open: boolean }>("open_reveal", { p_reveal_id: id }),
-  claimBonus: () => rpc<Card>("claim_bonus"),
-  getArchive: () => rpc<Card[]>("get_archive"),
+  openReveal: (id: number) => rpc<Card & { first_open: boolean }>("open_reveal", { p_reveal_id: id }),
+  claimBonus: (categoryId: number) => rpc<Card>("claim_bonus", { p_category_id: categoryId }),
+  addComment: (revealId: number, body: string) =>
+    rpc<Comment>("add_comment", { p_reveal_id: revealId, p_body: body }),
+  getArchive: () => rpc<ArchiveDay[]>("get_archive"),
 
   // sender
-  queueStats: (date?: string) => rpc<QueueStats>("queue_stats", { p_date: date ?? null }),
-  grantBonus: () => rpc<{ unused_bonus: number }>("grant_bonus"),
-
-  listMessages: () => rpc<MessageRow[]>("list_messages"),
-  saveMessage: (input: { id?: number; body: string; scheduled_for: string | null }) =>
-    rpc<number>("save_message", {
-      p_id: input.id ?? null,
-      p_body: input.body,
-      p_scheduled_for: input.scheduled_for,
+  listCategories: () => rpc<Category[]>("list_categories"),
+  saveCategory: (c: {
+    id?: number;
+    name: string;
+    emoji: string;
+    delivery: Delivery;
+    fallback_text: string | null;
+    is_active: boolean;
+  }) =>
+    rpc<number>("save_category", {
+      p_id: c.id ?? null,
+      p_name: c.name,
+      p_emoji: c.emoji,
+      p_delivery: c.delivery,
+      p_fallback_text: c.fallback_text,
+      p_is_active: c.is_active,
     }),
-  deleteMessage: (id: number) => rpc<void>("delete_message", { p_id: id }),
+  listItems: () => rpc<Item[]>("list_items"),
+  addItems: (categoryId: number, items: NewItem[]) =>
+    rpc<number>("add_items", { p_category_id: categoryId, p_items: items }),
+  saveItem: (i: { id: number; body: string | null; url: string | null; meta?: ItemMeta; scheduled_for: string | null }) =>
+    rpc<number>("save_item", {
+      p_id: i.id,
+      p_body: i.body,
+      p_url: i.url,
+      p_meta: i.meta ?? null,
+      p_scheduled_for: i.scheduled_for,
+    }),
+  deleteItem: (id: number) => rpc<void>("delete_item", { p_id: id }),
+  grantBonus: (categoryId: number) => rpc<{ unused_bonus: number }>("grant_bonus", { p_category_id: categoryId }),
+  listEvents: () => rpc<{ upcoming: EventOccurrence[]; all: EventRow[] }>("list_events"),
+  saveEvent: (e: { id?: number; title: string; emoji: string; event_date: string; yearly: boolean }) =>
+    rpc<number>("save_event", {
+      p_id: e.id ?? null,
+      p_title: e.title,
+      p_emoji: e.emoji,
+      p_event_date: e.event_date,
+      p_yearly: e.yearly,
+    }),
+  deleteEvent: (id: number) => rpc<void>("delete_event", { p_id: id }),
 };
 
-/** Fire-and-forget push to the other user. */
-export function notify(event: "message_opened" | "bonus_granted", extra?: Record<string, unknown>) {
+type PushEvent = "message_opened" | "comment_added" | "bonus_granted";
+
+/** Fire-and-forget push to the other person. */
+export function notify(event: PushEvent, extra?: Record<string, unknown>) {
   supabase.functions.invoke("push", { body: { event, ...extra } }).catch(() => undefined);
 }

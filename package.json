@@ -15,6 +15,7 @@
     "canvas-confetti": "^1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-lite-youtube-embed": "^3.7.0",
     "react-router": "^8.5.3",
     "sonner": "^2.0.8"
   },
