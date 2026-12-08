@@ -20,7 +20,7 @@ export function ScratchCard({
   onComplete,
   threshold = 0.55,
   brushSize = 34,
-  label = "اخربش هنا ✨",
+  label = "اخربشي هنا ✨",
 }: ScratchCardProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -153,7 +153,7 @@ export function ScratchCard({
         ref={canvasRef}
         role="button"
         tabIndex={revealed ? -1 : 0}
-        aria-label="اخربش الكارت عشان تفتح الرسالة (أو اضغط Enter)"
+        aria-label="اخربشي الكارت عشان تفتحي الرسالة (أو اضغطي Enter)"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

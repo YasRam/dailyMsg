@@ -40,7 +40,7 @@ export function RevealableCard({ card }: { card: Card }) {
     <ScratchCard
       onScratchStart={handleStart}
       onComplete={handleComplete}
-      label={card.kind === "bonus" ? "رسالة زيادة 🎁 اخربش" : "اخربش هنا ✨"}
+      label={card.kind === "bonus" ? "رسالة زيادة 🎁 اخربشي" : "اخربشي هنا ✨"}
     >
       <MessageCard body={body} kind={card.kind} />
     </ScratchCard>
