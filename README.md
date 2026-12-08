@@ -1,0 +1,116 @@
+# رسالة اليوم 💌
+
+موقع (PWA) ليه يوزرين بس:
+
+- **الراسل**: بيكتب رسايل، بتاريخ أو من غير تاريخ، وبيفعّل «رسالة زيادة» بإيده.
+- **المستقبل**: بيخربش كارت واحد كل يوم، ويقدر يرجع للأرشيف.
+
+**Stack:** React 19 + Vite + Tailwind v4 + vite-plugin-pwa · Supabase (Postgres + RLS + RPC + Edge Functions + pg_cron) · Web Push.
+
+---
+
+## إزاي الموقع شغال
+
+| القاعدة | التنفيذ |
+|---|---|
+| كارت واحد في اليوم (بتوقيت القاهرة) | `get_today()` + unique index على `reveals(reveal_date) where kind='daily'` |
+| الرسالة اللي ليها تاريخ تظهر في يومها | `next_message_id()` بيقدّم الرسايل اللي تاريخها النهارده أو عدّى |
+| الرسالة اللي ملهاش تاريخ تظهر في الأيام الفاضية | طابور FIFO |
+| لو المستقبل مفتحش الكارت، يتأجل لبكرة | الكارت اللي ماتفتحش بيترحّل لتاريخ النهارده |
+| لو الطابور فاضي | بتظهر رسالة «صباح الخير» افتراضية، ولو الراسل ضاف رسالة قبل ما الكارت يتفتح بتتبدّل بيها |
+| مفيش طريقة يشوف بيها الرسالة قبل ما يخربش | المستقبل معندوش صلاحية على جدول `messages`، والنص بيوصل من `open_reveal()` أول ما يبدأ يخربش |
+| الرسالة الزيادة | الراسل يعمل `grant_bonus()`، فيظهر للمستقبل زرار، ولما يدوس بيتعمل `claim_bonus()`. الرسالة الزيادة بتتاخد من الطابور اللي من غير تاريخ بس |
+| الراسل مايقدرش يعدّل رسالة اتفتحت | RLS policy |
+
+**الإشعارات:**
+
+- الراسل: كل يوم الساعة 9 بالليل يجيله تذكير، وبيقوله لو مفيش رسالة جاهزة لبكرة. وبيجيله إشعار لما المستقبل يفتح رسالة.
+- المستقبل: كل يوم الساعة 8 الصبح يجيله «رسالتك النهارده وصلت»، وبيجيله إشعار لما الراسل يفعّل رسالة زيادة.
+
+---
+
+## خطوات التشغيل
+
+### 1) Supabase
+1. اعمل مشروع جديد على supabase.com.
+2. من **Authentication → Sign In / Providers** اقفل **Allow new users to sign up**.
+3. من **Authentication → Users** اعمل اليوزرين (إيميل + باسورد).
+4. اربط المشروع:
+   ```bash
+   npx supabase login
+   npx supabase init            # لو مفيش config.toml
+   npx supabase link --project-ref <project-ref>
+   ```
+5. قبل الـ cron migration، خزّن السيكرتس في Vault من **SQL Editor**:
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+   select vault.create_secret('<random-long-string>', 'cron_secret');
+   ```
+6. ارفع الـ migrations:
+   ```bash
+   npx supabase db push
+   ```
+7. عدّل الإيميلات والأسماء في `supabase/seed.sql` وشغّله في SQL Editor.
+
+### 2) مفاتيح Web Push
+```bash
+npx web-push generate-vapid-keys
+```
+
+### 3) Edge Function
+```bash
+npx supabase secrets set \
+  VAPID_PUBLIC_KEY=... \
+  VAPID_PRIVATE_KEY=... \
+  VAPID_SUBJECT=mailto:you@example.com \
+  CRON_SECRET=<نفس قيمة cron_secret> \
+  APP_URL=https://your-app.vercel.app \
+  SENDER_REMINDER_HOUR=21 \
+  RECEIVER_NOTIFY_HOUR=8
+
+npx supabase functions deploy push --no-verify-jwt
+```
+> `--no-verify-jwt` مطلوب عشان الـ cron بينادي الفانكشن من غير JWT. الفانكشن بتعمل التحقق بنفسها: بتشيك على `x-cron-secret` لنداءات الـ cron، وعلى `auth.getUser` لنداءات اليوزرز.
+
+تجربة الإشعار فوراً:
+```bash
+curl -X POST https://<project-ref>.supabase.co/functions/v1/push \
+  -H "Content-Type: application/json" -H "x-cron-secret: <CRON_SECRET>" \
+  -d '{"event":"tick","force":"receiver"}'
+```
+
+### 4) الفرونت
+```bash
+cp .env.example .env    # واملا القيم
+npm install
+npm run dev
+```
+الرفع على Vercel: اربط الريبو، وحط نفس متغيرات `VITE_*`. ملف `vercel.json` جاهز للـ SPA routing.
+
+### 5) على الموبايل
+- **أندرويد (Chrome):** افتح الموقع ودوس «فعّل الإشعارات».
+- **آيفون:** لازم الأول **Share → Add to Home Screen**، وتفتح الموقع من الأيقونة، وبعدها تفعّل الإشعارات (iOS 16.4 أو أحدث).
+
+---
+
+## هيكل الملفات
+```
+supabase/
+  migrations/…_init.sql     جداول + RLS + RPCs (كل اللوجيك هنا)
+  migrations/…_cron.sql     pg_cron كل ساعة ← edge function
+  functions/push/index.ts   Web Push (tick / message_opened / bonus_granted)
+  seed.sql                  ربط اليوزرين بالأدوار
+src/
+  sw.ts                     Service worker (precache + push + notificationclick)
+  lib/api.ts                RPC wrappers + types
+  lib/push.ts               subscribe / unsubscribe
+  components/ScratchCard.tsx  كارت الخربشة (Canvas, destination-out)
+  components/RevealableCard.tsx
+  pages/receiver/Today.tsx, Archive.tsx
+  pages/sender/Messages.tsx, MessageForm.tsx
+```
+
+## تخصيصات سريعة
+- **نص صباح الخير الافتراضي:** في `create_fallback_message()` جوه الـ init migration.
+- **مواعيد الإشعارات:** من `SENDER_REMINDER_HOUR` و`RECEIVER_NOTIFY_HOUR` بتوقيت القاهرة. الـ cron بيشتغل كل ساعة، فتغيير التوقيت الصيفي مش بيأثر.
+- **نسبة الخربشة اللي بعدها الكارت يتفتح:** `threshold` في `ScratchCard`، والافتراضي 55%.
