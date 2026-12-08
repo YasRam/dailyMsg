@@ -43,7 +43,7 @@ export function Today() {
             disabled={claimBonus.isPending}
             className="animate-pulse rounded-3xl border-2 border-dashed border-brand-200 bg-white py-5 text-lg font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
           >
-            🎁 فيه واحدة تانية مستنياك
+            🎁 فيه واحدة تانية مستنياكي
           </button>
         )
       )}

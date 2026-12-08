@@ -1,9 +1,11 @@
 # رسالة اليوم 💌
 
-موقع (PWA) ليه يوزرين بس:
+موقع (PWA) لشخصين، **من غير أكونتات**:
 
-- **الراسل**: بيكتب رسايل، بتاريخ أو من غير تاريخ، وبيفعّل «رسالة زيادة» بإيده.
-- **المستقبل**: بيخربش كارت واحد كل يوم، ويقدر يرجع للأرشيف.
+- **الراسل** ← `/sender`: بيكتب رسايل (بتاريخ أو من غير)، وبيفعّل «رسالة زيادة» بإيده.
+- **المستقبل** ← `/`: بيخربش كارت واحد كل يوم، ويقدر يرجع للأرشيف.
+
+الجداول مقفولة على الـ API، وكل حاجة بتعدّي من RPCs. كل صفحة بتشترك في الإشعارات بدورها (sender / receiver).
 
 **Stack:** React 19 + Vite + Tailwind v4 + vite-plugin-pwa · Supabase (Postgres + RLS + RPC + Edge Functions + pg_cron) · Web Push.
 
@@ -18,9 +20,9 @@
 | الرسالة اللي ملهاش تاريخ تظهر في الأيام الفاضية | طابور FIFO |
 | لو المستقبل مفتحش الكارت، يتأجل لبكرة | الكارت اللي ماتفتحش بيترحّل لتاريخ النهارده |
 | لو الطابور فاضي | بتظهر رسالة «صباح الخير» افتراضية، ولو الراسل ضاف رسالة قبل ما الكارت يتفتح بتتبدّل بيها |
-| مفيش طريقة يشوف بيها الرسالة قبل ما يخربش | المستقبل معندوش صلاحية على جدول `messages`، والنص بيوصل من `open_reveal()` أول ما يبدأ يخربش |
+| مفيش طريقة يشوف بيها الرسالة قبل ما يخربش | جدول `messages` مقفول، والنص بيوصل من `open_reveal()` أول ما يبدأ يخربش |
 | الرسالة الزيادة | الراسل يعمل `grant_bonus()`، فيظهر للمستقبل زرار، ولما يدوس بيتعمل `claim_bonus()`. الرسالة الزيادة بتتاخد من الطابور اللي من غير تاريخ بس |
-| الراسل مايقدرش يعدّل رسالة اتفتحت | RLS policy |
+| الراسل مايقدرش يعدّل رسالة اتفتحت | `save_message()` / `delete_message()` بيرفضوا |
 
 **الإشعارات:**
 
@@ -33,24 +35,21 @@
 
 ### 1) Supabase
 1. اعمل مشروع جديد على supabase.com.
-2. من **Authentication → Sign In / Providers** اقفل **Allow new users to sign up**.
-3. من **Authentication → Users** اعمل اليوزرين (إيميل + باسورد).
-4. اربط المشروع:
+2. اربط المشروع:
    ```bash
    npx supabase login
    npx supabase init            # لو مفيش config.toml
    npx supabase link --project-ref <project-ref>
    ```
-5. قبل الـ cron migration، خزّن السيكرتس في Vault من **SQL Editor**:
+3. قبل الـ cron migration، خزّن السيكرتس في Vault من **SQL Editor**:
    ```sql
    select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
    select vault.create_secret('<random-long-string>', 'cron_secret');
    ```
-6. ارفع الـ migrations:
+4. ارفع الـ migrations:
    ```bash
    npx supabase db push
    ```
-7. عدّل الإيميلات والأسماء في `supabase/seed.sql` وشغّله في SQL Editor.
 
 ### 2) مفاتيح Web Push
 ```bash
@@ -90,7 +89,7 @@ npm run dev
 
 ### 5) على الموبايل
 - **أندرويد (Chrome):** افتح الموقع ودوس «فعّل الإشعارات».
-- **آيفون:** لازم الأول **Share → Add to Home Screen**، وتفتح الموقع من الأيقونة، وبعدها تفعّل الإشعارات (iOS 16.4 أو أحدث).
+- كل صفحة تتثبّت كتطبيق لوحدها: `/` للمستقبل، و`/sender` للراسل (بـ manifest منفصل).
 
 ---
 
@@ -100,7 +99,6 @@ supabase/
   migrations/…_init.sql     جداول + RLS + RPCs (كل اللوجيك هنا)
   migrations/…_cron.sql     pg_cron كل ساعة ← edge function
   functions/push/index.ts   Web Push (tick / message_opened / bonus_granted)
-  seed.sql                  ربط اليوزرين بالأدوار
 src/
   sw.ts                     Service worker (precache + push + notificationclick)
   lib/api.ts                RPC wrappers + types

@@ -3,12 +3,6 @@ import { supabase } from "./supabase";
 export type Role = "sender" | "receiver";
 export type RevealKind = "daily" | "bonus";
 
-export interface Profile {
-  id: string;
-  display_name: string;
-  role: Role;
-}
-
 export interface Card {
   id: number;
   kind: RevealKind;
@@ -45,7 +39,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   no_messages: "مفيش رسايل من غير تاريخ كفاية في الطابور.",
   no_bonus: "مفيش رسالة زيادة متاحة دلوقتي.",
   forbidden: "مش مسموح لك تعمل ده.",
-  not_found: "الكارت ده مش موجود.",
+  not_found: "مش موجود.",
+  locked: "الرسالة دي اتفتحت خلاص، مينفعش تتعدّل أو تتمسح.",
 };
 
 export function errorText(error: unknown): string {
@@ -71,32 +66,14 @@ export const api = {
   queueStats: (date?: string) => rpc<QueueStats>("queue_stats", { p_date: date ?? null }),
   grantBonus: () => rpc<{ unused_bonus: number }>("grant_bonus"),
 
-  async listMessages(): Promise<MessageRow[]> {
-    const { data, error } = await supabase
-      .from("messages")
-      .select("id, body, scheduled_for, is_fallback, created_at, reveals(id, kind, reveal_date, opened_at)")
-      .order("created_at", { ascending: true });
-    if (error) throw error;
-    return (data ?? []).map(({ reveals, ...row }) => ({
-      ...row,
-      // one-to-one relation: PostgREST may return an object or an array
-      reveal: (Array.isArray(reveals) ? reveals[0] : reveals) ?? null,
-    })) as MessageRow[];
-  },
-
-  async saveMessage(input: { id?: number; body: string; scheduled_for: string | null }) {
-    const { id, ...values } = input;
-    const query = id
-      ? supabase.from("messages").update(values).eq("id", id)
-      : supabase.from("messages").insert(values);
-    const { error } = await query;
-    if (error) throw error;
-  },
-
-  async deleteMessage(id: number) {
-    const { error } = await supabase.from("messages").delete().eq("id", id);
-    if (error) throw error;
-  },
+  listMessages: () => rpc<MessageRow[]>("list_messages"),
+  saveMessage: (input: { id?: number; body: string; scheduled_for: string | null }) =>
+    rpc<number>("save_message", {
+      p_id: input.id ?? null,
+      p_body: input.body,
+      p_scheduled_for: input.scheduled_for,
+    }),
+  deleteMessage: (id: number) => rpc<void>("delete_message", { p_id: id }),
 };
 
 /** Fire-and-forget push to the other user. */

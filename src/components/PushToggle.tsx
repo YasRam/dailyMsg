@@ -1,57 +1,76 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { disablePush, enablePush, getPushStatus, syncPushSubscription, type PushStatus } from "../lib/push";
+import type { Role } from "../lib/api";
+import { enablePush, getPushStatus, type PushStatus } from "../lib/push";
 
-export function PushToggle() {
+const COPY: Record<Role, { title: string; body: string }> = {
+  receiver: {
+    title: "فعّلي الإشعارات 🔔",
+    body: "عشان يوصلك إشعار كل يوم الصبح لما رسالتك توصل، ولما تتفتحلك رسالة زيادة.",
+  },
+  sender: {
+    title: "فعّل الإشعارات 🔔",
+    body: "عشان يجيلك تذكير كل يوم بالليل تكتب رسالة بكرة، وتعرف لما رسالتك تتفتح.",
+  },
+};
+
+export function PushToggle({ role }: { role: Role }) {
   const [status, setStatus] = useState<PushStatus | "loading">("loading");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    getPushStatus().then((s) => {
-      setStatus(s);
-      if (s === "subscribed") syncPushSubscription();
-    });
-  }, []);
+    getPushStatus(role).then(setStatus).catch(() => setStatus("unsubscribed"));
+  }, [role]);
 
-  if (status === "loading" || status === "unsupported") return null;
+  if (status === "loading" || status === "subscribed") return null;
 
-  if (status === "needs-install") {
+  if (status === "unsupported") {
     return (
-      <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        عشان توصلك الإشعارات على الآيفون: اضغط زرار المشاركة ⬆️ ← «Add to Home Screen»، وافتح الموقع من الأيقونة.
+      <p className="rounded-2xl bg-stone-100 px-4 py-3 text-sm text-stone-600">
+        المتصفح ده مش بيدعم الإشعارات. افتح الموقع من Chrome.
       </p>
     );
   }
 
   if (status === "denied") {
     return (
-      <p className="rounded-2xl bg-stone-100 px-4 py-3 text-sm text-stone-600">
-        الإشعارات مقفولة من إعدادات المتصفح. فعّلها من الإعدادات عشان توصلك.
-      </p>
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="font-bold">الإشعارات مقفولة 🔕</p>
+        <p className="mt-1">
+          من Chrome: اضغط على 🔒 جنب اللينك ← Permissions ← Notifications ← Allow، وبعدها اعمل refresh.
+        </p>
+      </div>
     );
   }
 
-  const toggle = async () => {
+  const enable = async () => {
     setBusy(true);
     try {
-      const next = status === "subscribed" ? await disablePush() : await enablePush();
+      const next = await enablePush(role);
       setStatus(next);
       if (next === "subscribed") toast.success("الإشعارات اتفعلت 🔔");
     } catch {
-      toast.error("مقدرناش نفعّل الإشعارات.");
+      toast.error("مقدرناش نفعّل الإشعارات، جرّب تاني.");
     } finally {
       setBusy(false);
     }
   };
 
+  const copy = COPY[role];
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={busy}
-      className="rounded-full border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-    >
-      {status === "subscribed" ? "🔔 الإشعارات شغالة" : "🔕 فعّل الإشعارات"}
-    </button>
+    <div className="flex flex-col gap-3 rounded-3xl border-2 border-brand-200 bg-white p-5 shadow-sm">
+      <div>
+        <p className="font-bold text-brand-700">{copy.title}</p>
+        <p className="mt-1 text-sm text-stone-500">{copy.body}</p>
+      </div>
+      <button
+        type="button"
+        onClick={enable}
+        disabled={busy}
+        className="rounded-2xl bg-brand-600 py-3 font-bold text-white transition hover:bg-brand-700 disabled:opacity-50"
+      >
+        فعّل الإشعارات
+      </button>
+    </div>
   );
 }

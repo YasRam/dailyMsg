@@ -21,6 +21,7 @@ export default defineConfig({
         lang: "ar",
         dir: "rtl",
         start_url: "/",
+        id: "/",
         scope: "/",
         display: "standalone",
         background_color: "#fff7f5",

@@ -1,6 +1,7 @@
 -- =====================================================================
---  Daily Messages — schema, security and business logic
---  Two users only: one "sender" and one "receiver".
+--  Daily Messages — schema and business logic (no accounts)
+--  Two fixed roles: the sender page (/sender) and the receiver page (/).
+--  Tables are closed to the API; everything goes through RPCs.
 --  All "today" calculations use Africa/Cairo.
 -- =====================================================================
 
@@ -13,18 +14,11 @@ create type public.reveal_kind as enum ('daily', 'bonus');
 -- ---------------------------------------------------------------------
 -- Tables
 -- ---------------------------------------------------------------------
-create table public.profiles (
-  id           uuid primary key references auth.users (id) on delete cascade,
-  display_name text not null,
-  role         public.user_role not null unique   -- exactly one sender + one receiver
-);
-
 create table public.messages (
   id            bigint generated always as identity primary key,
   body          text not null check (char_length(body) between 1 and 2000),
-  scheduled_for date,                               -- null = goes to the general queue
+  scheduled_for date,                               -- null = general queue
   is_fallback   boolean not null default false,     -- auto "صباح الخير" when the queue is empty
-  created_by    uuid references public.profiles (id) on delete set null default auth.uid(),
   created_at    timestamptz not null default now()
 );
 create index messages_scheduled_for_idx on public.messages (scheduled_for);
@@ -38,7 +32,6 @@ create table public.reveals (
   opened_at   timestamptz,                          -- set on first scratch
   created_at  timestamptz not null default now()
 );
--- Only one daily card per day (bonus cards are unlimited, gated by grants).
 create unique index reveals_one_daily_per_day
   on public.reveals (reveal_date) where kind = 'daily';
 create index reveals_unopened_idx on public.reveals (kind, reveal_date) where opened_at is null;
@@ -46,7 +39,6 @@ create index reveals_unopened_idx on public.reveals (kind, reveal_date) where op
 -- The sender manually unlocks an extra card.
 create table public.bonus_grants (
   id         bigint generated always as identity primary key,
-  granted_by uuid references public.profiles (id) on delete set null default auth.uid(),
   granted_at timestamptz not null default now(),
   used_at    timestamptz,
   reveal_id  bigint unique references public.reveals (id) on delete set null
@@ -54,85 +46,31 @@ create table public.bonus_grants (
 
 create table public.push_subscriptions (
   id         bigint generated always as identity primary key,
-  user_id    uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  role       public.user_role not null,
   endpoint   text not null unique,
   p256dh     text not null,
   auth       text not null,
   created_at timestamptz not null default now()
 );
+create index push_subscriptions_role_idx on public.push_subscriptions (role);
+
+-- Closed to the Data API: RLS on, no policies, no grants.
+alter table public.messages           enable row level security;
+alter table public.reveals            enable row level security;
+alter table public.bonus_grants       enable row level security;
+alter table public.push_subscriptions enable row level security;
+revoke all on public.messages, public.reveals, public.bonus_grants, public.push_subscriptions
+  from anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- Helpers (used by RLS policies → callable by authenticated)
+-- Internal helpers
 -- ---------------------------------------------------------------------
-create or replace function public.my_role()
-returns public.user_role
-language sql stable security definer set search_path = ''
-as $$ select role from public.profiles where id = auth.uid() $$;
-
 create or replace function public.cairo_today()
 returns date
 language sql stable set search_path = ''
 as $$ select (now() at time zone 'Africa/Cairo')::date $$;
 
-create or replace function public.is_message_opened(p_message_id bigint)
-returns boolean
-language sql stable security definer set search_path = ''
-as $$
-  select exists (
-    select 1 from public.reveals r
-    where r.message_id = p_message_id and r.opened_at is not null
-  )
-$$;
-
--- ---------------------------------------------------------------------
--- Row Level Security
--- ---------------------------------------------------------------------
-alter table public.profiles           enable row level security;
-alter table public.messages           enable row level security;
-alter table public.reveals            enable row level security;
-alter table public.bonus_grants       enable row level security;
-alter table public.push_subscriptions enable row level security;
-
-create policy "profiles: read" on public.profiles
-  for select to authenticated using (true);
-
--- Receiver has NO direct access to messages → can't peek before scratching.
-create policy "messages: sender read" on public.messages
-  for select to authenticated
-  using ((select public.my_role()) = 'sender');
-
-create policy "messages: sender insert" on public.messages
-  for insert to authenticated
-  with check ((select public.my_role()) = 'sender' and not is_fallback);
-
-create policy "messages: sender update unopened" on public.messages
-  for update to authenticated
-  using ((select public.my_role()) = 'sender' and not is_fallback and not public.is_message_opened(id))
-  with check ((select public.my_role()) = 'sender' and not is_fallback);
-
-create policy "messages: sender delete unopened" on public.messages
-  for delete to authenticated
-  using ((select public.my_role()) = 'sender' and not public.is_message_opened(id));
-
-create policy "reveals: sender read" on public.reveals
-  for select to authenticated
-  using ((select public.my_role()) = 'sender');
-
-create policy "bonus_grants: sender read" on public.bonus_grants
-  for select to authenticated
-  using ((select public.my_role()) = 'sender');
-
-create policy "push_subscriptions: own rows" on public.push_subscriptions
-  for all to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
-
--- ---------------------------------------------------------------------
--- Internal functions (not exposed to clients)
--- ---------------------------------------------------------------------
-
--- Next message to show: overdue/today dated messages first (oldest date first),
--- then the undated queue (FIFO).
+-- Overdue/today dated messages first (oldest date first), then the undated queue (FIFO).
 create or replace function public.next_message_id(p_include_dated boolean)
 returns bigint
 language sql volatile security definer set search_path = ''
@@ -154,8 +92,8 @@ create or replace function public.create_fallback_message()
 returns bigint
 language sql volatile security definer set search_path = ''
 as $$
-  insert into public.messages (body, is_fallback, created_by)
-  values ('صباح الخير ☀️ يومك يبقى حلو زيك', true, null)
+  insert into public.messages (body, is_fallback)
+  values ('صباح الخير ☀️ يومك يبقى حلو زيك', true)
   returning id
 $$;
 
@@ -176,15 +114,24 @@ as $$
   where m.id = p_reveal.message_id
 $$;
 
+create or replace function public.is_message_opened(p_message_id bigint)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.reveals r
+    where r.message_id = p_message_id and r.opened_at is not null
+  )
+$$;
+
 -- ---------------------------------------------------------------------
 -- Receiver RPCs
 -- ---------------------------------------------------------------------
 
--- Returns today's daily card (creating it if needed) + bonus state.
--- Rules:
+-- Today's card (created if needed) + bonus state.
 --   * One daily card per Cairo day.
 --   * An unopened card from a previous day is carried over to today.
---   * If the queue is empty → fallback "صباح الخير".
+--   * Empty queue → fallback "صباح الخير".
 --   * An unopened fallback is upgraded if the sender adds a real message later.
 create or replace function public.get_today()
 returns jsonb
@@ -199,10 +146,6 @@ declare
   v_made_fallback   boolean := false;
   v_bonus_available int;
 begin
-  if public.my_role() is distinct from 'receiver' then
-    raise exception 'forbidden' using errcode = '42501';
-  end if;
-
   -- 1) today's card
   select * into v_reveal
   from public.reveals
@@ -258,7 +201,6 @@ begin
     end if;
   end if;
 
-  -- bonus state
   select * into v_bonus_pending
   from public.reveals
   where kind = 'bonus' and opened_at is null
@@ -278,7 +220,7 @@ begin
 end
 $$;
 
--- Called on the first scratch: marks the card opened and returns the body.
+-- First scratch: marks the card opened and returns the body.
 create or replace function public.open_reveal(p_reveal_id bigint)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -287,10 +229,6 @@ declare
   v_reveal public.reveals;
   v_first  boolean;
 begin
-  if public.my_role() is distinct from 'receiver' then
-    raise exception 'forbidden' using errcode = '42501';
-  end if;
-
   select * into v_reveal from public.reveals where id = p_reveal_id for update;
   if v_reveal.id is null then
     raise exception 'not_found' using errcode = 'P0002';
@@ -320,11 +258,6 @@ declare
   v_grant  public.bonus_grants;
   v_msg_id bigint;
 begin
-  if public.my_role() is distinct from 'receiver' then
-    raise exception 'forbidden' using errcode = '42501';
-  end if;
-
-  -- already claimed but not scratched yet
   select * into v_reveal
   from public.reveals
   where kind = 'bonus' and opened_at is null
@@ -342,7 +275,7 @@ begin
     raise exception 'no_bonus' using errcode = 'P0001';
   end if;
 
-  -- bonus never steals a dated message
+  -- bonus never takes a dated message
   v_msg_id := public.next_message_id(false);
   if v_msg_id is null then
     raise exception 'no_messages' using errcode = 'P0001';
@@ -367,34 +300,87 @@ as $$
   select public.reveal_json(r)
   from public.reveals r
   where r.opened_at is not null
-    and public.my_role() = 'receiver'
   order by r.opened_at desc
 $$;
 
 -- ---------------------------------------------------------------------
--- Sender RPCs (also used by the edge function with service_role)
+-- Sender RPCs
 -- ---------------------------------------------------------------------
-create or replace function public.queue_stats(p_date date default null)
+create or replace function public.list_messages()
 returns jsonb
-language plpgsql stable security definer set search_path = ''
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'id',            m.id,
+      'body',          m.body,
+      'scheduled_for', m.scheduled_for,
+      'is_fallback',   m.is_fallback,
+      'created_at',    m.created_at,
+      'reveal', case when r.id is null then null else jsonb_build_object(
+        'id', r.id, 'kind', r.kind, 'reveal_date', r.reveal_date, 'opened_at', r.opened_at
+      ) end
+    ) order by m.created_at, m.id
+  ), '[]'::jsonb)
+  from public.messages m
+  left join public.reveals r on r.message_id = m.id
+$$;
+
+-- Insert (p_id null) or update an unopened message.
+create or replace function public.save_message(p_id bigint, p_body text, p_scheduled_for date)
+returns bigint
+language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  v_date date := coalesce(p_date, public.cairo_today() + 1);
+  v_id bigint;
 begin
-  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role'
-     and coalesce(current_setting('role', true), '') <> 'service_role'
-     and public.my_role() is distinct from 'sender' then
-    raise exception 'forbidden' using errcode = '42501';
+  if p_id is null then
+    insert into public.messages (body, scheduled_for)
+    values (btrim(p_body), p_scheduled_for)
+    returning id into v_id;
+    return v_id;
   end if;
 
-  return jsonb_build_object(
-    'for_date', v_date,
-    -- messages that can be shown on v_date (undated + dated up to that day)
+  if public.is_message_opened(p_id) then
+    raise exception 'locked' using errcode = 'P0001';
+  end if;
+
+  update public.messages
+     set body = btrim(p_body), scheduled_for = p_scheduled_for
+   where id = p_id and not is_fallback
+  returning id into v_id;
+
+  if v_id is null then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  return v_id;
+end
+$$;
+
+create or replace function public.delete_message(p_id bigint)
+returns void
+language plpgsql volatile security definer set search_path = ''
+as $$
+begin
+  if public.is_message_opened(p_id) then
+    raise exception 'locked' using errcode = 'P0001';
+  end if;
+  delete from public.messages where id = p_id;
+end
+$$;
+
+create or replace function public.queue_stats(p_date date default null)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+    'for_date', coalesce(p_date, public.cairo_today() + 1),
+    -- messages that can be shown on that date (undated + dated up to that day)
     'ready', (
       select count(*) from public.messages m
       where not m.is_fallback
         and not exists (select 1 from public.reveals r where r.message_id = m.id)
-        and (m.scheduled_for is null or m.scheduled_for <= v_date)
+        and (m.scheduled_for is null or m.scheduled_for <= coalesce(p_date, public.cairo_today() + 1))
     ),
     'undated', (
       select count(*) from public.messages m
@@ -406,8 +392,7 @@ begin
       select 1 from public.reveals
       where kind = 'daily' and reveal_date = public.cairo_today() and opened_at is not null
     )
-  );
-end
+  )
 $$;
 
 create or replace function public.grant_bonus()
@@ -418,10 +403,6 @@ declare
   v_undated int;
   v_unused  int;
 begin
-  if public.my_role() is distinct from 'sender' then
-    raise exception 'forbidden' using errcode = '42501';
-  end if;
-
   select count(*) into v_undated
   from public.messages m
   where not m.is_fallback and m.scheduled_for is null
@@ -434,41 +415,51 @@ begin
   end if;
 
   insert into public.bonus_grants default values;
-
   return jsonb_build_object('unused_bonus', v_unused + 1);
 end
 $$;
 
 -- ---------------------------------------------------------------------
--- Function privileges (Supabase grants EXECUTE to anon by default)
+-- Push subscriptions (one row per device; role = which page subscribed)
+-- ---------------------------------------------------------------------
+create or replace function public.save_push_subscription(
+  p_role public.user_role, p_endpoint text, p_p256dh text, p_auth text
+)
+returns void
+language sql volatile security definer set search_path = ''
+as $$
+  insert into public.push_subscriptions (role, endpoint, p256dh, auth)
+  values (p_role, p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update
+    set role = excluded.role, p256dh = excluded.p256dh, auth = excluded.auth
+$$;
+
+create or replace function public.delete_push_subscription(p_endpoint text)
+returns void
+language sql volatile security definer set search_path = ''
+as $$ delete from public.push_subscriptions where endpoint = p_endpoint $$;
+
+-- ---------------------------------------------------------------------
+-- Function privileges
 -- ---------------------------------------------------------------------
 revoke execute on function
-  public.my_role(),
   public.cairo_today(),
-  public.is_message_opened(bigint),
   public.next_message_id(boolean),
   public.create_fallback_message(),
   public.reveal_json(public.reveals),
-  public.get_today(),
-  public.open_reveal(bigint),
-  public.claim_bonus(),
-  public.get_archive(),
-  public.queue_stats(date),
-  public.grant_bonus()
+  public.is_message_opened(bigint)
 from public, anon, authenticated;
 
--- used inside RLS policies
-grant execute on function public.my_role(), public.cairo_today(), public.is_message_opened(bigint)
-  to authenticated;
-
--- client API
 grant execute on function
   public.get_today(),
   public.open_reveal(bigint),
   public.claim_bonus(),
   public.get_archive(),
+  public.list_messages(),
+  public.save_message(bigint, text, date),
+  public.delete_message(bigint),
   public.queue_stats(date),
-  public.grant_bonus()
-to authenticated;
-
-grant execute on function public.queue_stats(date) to service_role;
+  public.grant_bonus(),
+  public.save_push_subscription(public.user_role, text, text, text),
+  public.delete_push_subscription(text)
+to anon, authenticated, service_role;

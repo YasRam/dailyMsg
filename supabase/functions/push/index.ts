@@ -5,12 +5,11 @@
 //       - at SENDER_REMINDER_HOUR (Cairo)  → remind sender to write
 //       - at RECEIVER_NOTIFY_HOUR (Cairo)  → tell receiver today's card arrived
 //     Optional { force: "sender" | "receiver" } to test immediately.
-//  2) From the app (user JWT):
-//       - receiver → { event: "message_opened", kind } → notifies sender
-//       - sender   → { event: "bonus_granted" }        → notifies receiver
+//  2) From the app (no accounts):
+//       - receiver page → { event: "message_opened", kind } → notifies sender
+//       - sender page   → { event: "bonus_granted" }        → notifies receiver
 //
 // Deploy with:  supabase functions deploy push --no-verify-jwt
-// (auth is verified inside, because cron calls carry no user JWT)
 // ---------------------------------------------------------------
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -82,17 +81,10 @@ const cairoDate = (offsetDays = 0) =>
 
 // ---------- Push ----------
 async function sendTo(role: Role, payload: PushPayload) {
-  const { data: profile, error } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("role", role)
-    .single();
-  if (error || !profile) return { sent: 0 };
-
   const { data: subs } = await admin
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
-    .eq("user_id", profile.id);
+    .eq("role", role);
 
   const body = JSON.stringify({ ...payload, url: new URL(payload.url, APP_URL).toString() });
   let sent = 0;
@@ -103,7 +95,7 @@ async function sendTo(role: Role, payload: PushPayload) {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           body,
-          { TTL: 60 * 60 * 12 },
+          { TTL: 60 * 60 * 12, urgency: "high" },
         );
         sent++;
       } catch (err) {
@@ -137,7 +129,7 @@ async function remindSender() {
 const notifyReceiverDaily = () =>
   sendTo("receiver", {
     title: "رسالتك النهارده وصلت 💌",
-    body: "ادخل اخربش الكارت وشوف مكتوب فيه إيه ✨",
+    body: "ادخلي اخربشي الكارت وشوفي مكتوب فيه إيه ✨",
     url: "/",
     tag: "daily-card",
   });
@@ -168,37 +160,24 @@ Deno.serve(async (req) => {
     return json(result);
   }
 
-  // 2) user-triggered events
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return json({ error: "unauthorized" }, 401);
-
-  const { data: userData, error: userError } = await admin.auth.getUser(token);
-  if (userError || !userData.user) return json({ error: "unauthorized" }, 401);
-
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("role, display_name")
-    .eq("id", userData.user.id)
-    .single();
-  if (!profile) return json({ error: "forbidden" }, 403);
-
-  if (event === "message_opened" && profile.role === "receiver") {
+  // 2) app events (no accounts — the page tells us what happened)
+  if (event === "message_opened") {
     const isBonus = payload?.kind === "bonus";
     return json(
       await sendTo("sender", {
         title: isBonus ? "الرسالة الزيادة اتفتحت 🎁" : "رسالتك اتفتحت 💖",
-        body: `${profile.display_name} خربش الكارت وقرا رسالتك.`,
+        body: "خربشت الكارت وقرت رسالتك.",
         url: "/sender",
         tag: "message-opened",
       }),
     );
   }
 
-  if (event === "bonus_granted" && profile.role === "sender") {
+  if (event === "bonus_granted") {
     return json(
       await sendTo("receiver", {
-        title: "فيه رسالة زيادة مستنياك 🎁",
-        body: "اتفتحلك كارت إضافي، ادخل اخربشه.",
+        title: "فيه رسالة زيادة مستنياكي 🎁",
+        body: "اتفتحلك كارت إضافي، ادخلي اخربشيه.",
         url: "/",
         tag: "bonus",
       }),
