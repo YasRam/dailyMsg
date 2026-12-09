@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Delivery, Item } from "../lib/api";
+import { cardTitle, type CategoryRef, type Item } from "../lib/api";
 import { RECEIVER_NAME } from "../lib/config";
 import { ScratchCard } from "./ScratchCard";
 import { MessageCard } from "./MessageCard";
@@ -8,7 +8,7 @@ import { QuoteBanner } from "./QuoteBanner";
 
 interface PreviewModalProps {
   item: Item;
-  category: { name: string; emoji: string; delivery: Delivery };
+  category: CategoryRef;
   onClose: () => void;
 }
 
@@ -49,9 +49,7 @@ export function PreviewModal({ item, category, onClose }: PreviewModalProps) {
 
         {category.delivery === "scratch" && (
           <>
-            <h3 className="text-lg font-bold text-stone-600">
-              {category.emoji} {category.name} النهارده
-            </h3>
+            <h3 className="text-lg font-bold text-stone-600">{cardTitle(category)}</h3>
             <ScratchCard key={round}>
               <MessageCard emoji={category.emoji}>{content}</MessageCard>
             </ScratchCard>

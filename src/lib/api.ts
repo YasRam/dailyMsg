@@ -9,7 +9,11 @@ export interface CategoryRef {
   name: string;
   emoji: string;
   delivery: Delivery;
+  card_title?: string | null;
 }
+
+/** Title above a card on Sara's page (custom, or "<emoji> <name> النهارده"). */
+export const cardTitle = (c: CategoryRef) => c.card_title?.trim() || `${c.emoji} ${c.name} النهارده`;
 
 export interface Comment {
   id: number;
@@ -149,6 +153,7 @@ export const api = {
     emoji: string;
     delivery: Delivery;
     fallback_text: string | null;
+    card_title: string | null;
     is_active: boolean;
   }) =>
     rpc<number>("save_category", {
@@ -158,6 +163,7 @@ export const api = {
       p_delivery: c.delivery,
       p_fallback_text: c.fallback_text,
       p_is_active: c.is_active,
+      p_card_title: c.card_title,
     }),
   listItems: () => rpc<Item[]>("list_items"),
   addItems: (categoryId: number, items: NewItem[]) =>

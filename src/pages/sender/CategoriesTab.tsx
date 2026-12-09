@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, errorText, type Category, type Delivery } from "../../lib/api";
+import { api, cardTitle, errorText, type Category, type Delivery } from "../../lib/api";
 import { FullScreenSpinner } from "../../components/Layout";
 
 const DELIVERY: Record<Delivery, { label: string; hint: string }> = {
@@ -44,7 +44,10 @@ function CategoryRow({ category }: { category: Category }) {
         <p className="font-bold">
           {category.name} {!category.is_active && <span className="text-xs text-stone-400">(متوقف)</span>}
         </p>
-        <p className="text-xs text-stone-500">{DELIVERY[category.delivery].label}</p>
+        <p className="text-xs text-stone-500">
+          {DELIVERY[category.delivery].label}
+          {category.delivery === "scratch" && ` · «${cardTitle(category)}»`}
+        </p>
         {category.fallback_text && (
           <p className="text-xs text-stone-400">لو فاضي: «{category.fallback_text}»</p>
         )}
@@ -62,6 +65,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
   const [emoji, setEmoji] = useState(category?.emoji ?? "");
   const [delivery, setDelivery] = useState<Delivery>(category?.delivery ?? "scratch");
   const [fallback, setFallback] = useState(category?.fallback_text ?? "");
+  const [title, setTitle] = useState(category?.card_title ?? "");
   const [active, setActive] = useState(category?.is_active ?? true);
 
   const save = useMutation({
@@ -72,6 +76,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
         emoji: emoji.trim(),
         delivery,
         fallback_text: fallback.trim() || null,
+        card_title: title.trim() || null,
         is_active: active,
       }),
     onSuccess: () => {
@@ -81,6 +86,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
         setName("");
         setEmoji("");
         setFallback("");
+        setTitle("");
         setDelivery("scratch");
       }
       onDone?.();
@@ -129,6 +135,19 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
           </label>
         ))}
       </fieldset>
+
+      {delivery === "scratch" && (
+        <label className="flex flex-col gap-1 text-xs text-stone-500">
+          العنوان اللي فوق الكارت عند سارة
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={80}
+            placeholder={cardTitle({ id: 0, name: name || "القسم", emoji: emoji || "💌", delivery })}
+            className="rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-800 outline-none focus:border-brand-500"
+          />
+        </label>
+      )}
 
       {delivery !== "banner" && (
         <input

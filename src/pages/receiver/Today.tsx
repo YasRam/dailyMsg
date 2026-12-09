@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, errorText } from "../../lib/api";
+import { api, cardTitle, errorText } from "../../lib/api";
 import { cairoDate, formatDay } from "../../lib/date";
 import { RevealableCard } from "../../components/RevealableCard";
 import { Countdown } from "../../components/Countdown";
@@ -49,9 +49,7 @@ export function Today() {
 
       {cards.map((card) => (
         <section key={card.id} className="flex flex-col gap-3">
-          <h3 className="text-lg font-bold text-stone-600">
-            {card.category.emoji} {card.category.name} النهارده
-          </h3>
+          <h3 className="text-lg font-bold text-stone-600">{cardTitle(card.category)}</h3>
           <RevealableCard card={card} />
         </section>
       ))}
