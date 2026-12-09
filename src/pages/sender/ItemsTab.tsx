@@ -71,16 +71,16 @@ export function ItemsTab() {
       {selected.delivery === "scratch" && <BonusCard category={selected} />}
 
       <Section title="مستنية تتخربش" items={groups.waiting}>
-        {groups.waiting.map((i) => <ItemRow key={i.id} item={i} meta={itemMeta.waiting(i)} />)}
+        {groups.waiting.map((i) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.waiting(i)} />)}
       </Section>
       <Section title="متجدولة بتاريخ" items={groups.scheduled}>
-        {groups.scheduled.map((i) => <ItemRow key={i.id} item={i} meta={itemMeta.scheduled(i)} />)}
+        {groups.scheduled.map((i) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.scheduled(i)} />)}
       </Section>
       <Section title={selected.delivery === "banner" ? "الجمل (بتتبدل كل يوم)" : "الطابور"} items={groups.queue}>
-        {groups.queue.map((i, idx) => <ItemRow key={i.id} item={i} meta={itemMeta.queue(i, idx)} />)}
+        {groups.queue.map((i, idx) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.queue(i, idx)} />)}
       </Section>
       <Section title={selected.delivery === "notification" ? "اتبعتت" : "اتفتحت"} items={groups.sent}>
-        {groups.sent.map((i) => <ItemRow key={i.id} item={i} meta={itemMeta.sent(i)} />)}
+        {groups.sent.map((i) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.sent(i)} />)}
       </Section>
     </>
   );

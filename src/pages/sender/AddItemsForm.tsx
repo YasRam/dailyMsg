@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorText, type Category, type NewItem } from "../../lib/api";
 import { addDays, parseBulk, parseSingle } from "../../lib/bulk";
-import { cairoDate } from "../../lib/date";
+import { cairoDate, formatDay } from "../../lib/date";
 import { deleteImage, uploadImage } from "../../lib/media";
 import { fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
 
@@ -44,6 +44,9 @@ export function AddItemsForm({ category }: { category: Category }) {
   const [startDate, setStartDate] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
+  const [spread, setSpread] = useState(false); // multi + date: same day (default) or one per day
+  const [confirming, setConfirming] = useState(false);
+  const items = useQuery({ queryKey: ["items"], queryFn: api.listItems });
 
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
@@ -58,6 +61,26 @@ export function AddItemsForm({ category }: { category: Category }) {
     return buildDrafts(parseBulk(text), files, previews);
   }, [mode, text, files, previews]);
 
+  const dateFor = (i: number) => (startDate ? (spread ? addDays(startDate, i) : startDate) : null);
+
+  // days that will end up with more than one card in this category → ask first
+  const crowded = useMemo(() => {
+    if (!startDate) return [];
+    const counts = new Map<string, number>();
+    for (const it of items.data ?? []) {
+      if (it.category_id === category.id && it.scheduled_for && !it.reveal) {
+        counts.set(it.scheduled_for, (counts.get(it.scheduled_for) ?? 0) + 1);
+      }
+    }
+    drafts.forEach((_, i) => {
+      const d = dateFor(i)!;
+      counts.set(d, (counts.get(d) ?? 0) + 1);
+    });
+    const touched = new Set(drafts.map((_, i) => dateFor(i)!));
+    return [...counts.entries()].filter(([d, n]) => touched.has(d) && n > 1).sort(([a], [b]) => a.localeCompare(b));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startDate, spread, drafts, items.data, category.id]);
+
   const switchMode = (next: Mode) => {
     setMode(next);
     setFiles([]);
@@ -68,6 +91,7 @@ export function AddItemsForm({ category }: { category: Category }) {
     setText("");
     setStartDate("");
     setFiles([]);
+    setConfirming(false);
     if (fileInput.current) fileInput.current.value = "";
   };
 
@@ -88,7 +112,7 @@ export function AddItemsForm({ category }: { category: Category }) {
             url: d.url,
             meta: d.url && getYouTubeId(d.url) ? await fetchYouTubeMeta(d.url) : {},
             image_path,
-            scheduled_for: startDate ? addDays(startDate, i) : null,
+            scheduled_for: dateFor(i),
           });
         }
         setProgress("بيتحفظ…");
@@ -111,7 +135,12 @@ export function AddItemsForm({ category }: { category: Category }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (drafts.length) add.mutate();
+    if (!drafts.length) return;
+    if (crowded.length && !confirming) {
+      setConfirming(true); // first press: show the confirmation
+      return;
+    }
+    add.mutate();
   };
 
   // preview whenever there's a photo, a link, or more than one card
@@ -141,7 +170,10 @@ export function AddItemsForm({ category }: { category: Category }) {
       <textarea
         rows={files.length ? 3 : 5}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setConfirming(false);
+        }}
         placeholder={
           mode === "multi" && files.length
             ? "كلام مع الصور (اختياري) — السطر الأول للصورة الأولى وهكذا…"
@@ -202,12 +234,15 @@ export function AddItemsForm({ category }: { category: Category }) {
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm text-stone-500">
-          {drafts.length > 1 ? "وزّعهم من يوم" : "تاريخ (اختياري)"}
+          تاريخ (اختياري)
           <input
             type="date"
             min={cairoDate()}
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              setConfirming(false);
+            }}
             className="rounded-xl border border-stone-200 bg-white px-3 py-2 outline-none focus:border-brand-500"
           />
         </label>
@@ -216,19 +251,53 @@ export function AddItemsForm({ category }: { category: Category }) {
             شيل التاريخ
           </button>
         )}
+        {startDate && drafts.length > 1 && (
+          <div className="flex rounded-full bg-stone-100 p-1 text-xs font-bold" role="radiogroup">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                role="radio"
+                aria-checked={spread === v}
+                onClick={() => {
+                  setSpread(v);
+                  setConfirming(false);
+                }}
+                className={`rounded-full px-3 py-1 ${spread === v ? "bg-white text-brand-700 shadow-sm" : "text-stone-500"}`}
+              >
+                {v ? "يوم ورا يوم" : "كلهم في اليوم ده"}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           disabled={add.isPending || drafts.length === 0}
           className="ms-auto rounded-xl bg-brand-600 px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-700 disabled:opacity-40"
         >
-          {progress ?? (drafts.length > 1 ? `ضيف ${drafts.length}` : "ضيف")}
+          {progress ?? (confirming ? "أيوه ضيف" : drafts.length > 1 ? `ضيف ${drafts.length}` : "ضيف")}
         </button>
       </div>
+      {confirming && crowded.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-bold">متأكد؟ 🤔</p>
+          <ul className="mt-1 list-inside list-disc">
+            {crowded.map(([d, n]) => (
+              <li key={d}>
+                {formatDay(d)} هيبقى فيه {n === 2 ? "رسالتين" : `${n} ${category.name === "رسالة" ? "رسايل" : "حاجات"}`} مع بعض
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setConfirming(false)} className="mt-2 text-xs underline">
+            لأ، هرجع أعدّل
+          </button>
+        </div>
+      )}
       <p className="text-xs text-stone-400">
         {startDate
-          ? drafts.length > 1
+          ? drafts.length > 1 && spread
             ? "هيتوزعوا يوم ورا يوم ابتداءً من التاريخ ده."
-            : "هتظهر في اليوم ده بالظبط."
-          : "من غير تاريخ ← بتدخل الطابور، وواحدة بتظهر كل يوم."}
+            : "كل اللي ليه نفس التاريخ بيظهر كله في اليوم ده."
+          : "من غير تاريخ ← بتدخل الطابور، وواحدة بتظهر كل يوم مفيهوش رسايل بتاريخ."}
       </p>
     </form>
   );

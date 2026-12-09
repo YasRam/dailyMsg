@@ -6,8 +6,10 @@ import { formatDateTime, formatDay } from "../../lib/date";
 import { fetchYouTubeMeta, getYouTubeId } from "../../lib/youtube";
 import { deleteImage, mediaUrl, uploadImage } from "../../lib/media";
 import { ConfirmButton } from "../../components/ConfirmButton";
+import { PreviewModal } from "../../components/PreviewModal";
+import type { Category } from "../../lib/api";
 
-export function ItemRow({ item, meta }: { item: Item; meta: string }) {
+export function ItemRow({ item, meta, category }: { item: Item; meta: string; category: Category }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(item.body ?? "");
@@ -15,6 +17,7 @@ export function ItemRow({ item, meta }: { item: Item; meta: string }) {
   const [date, setDate] = useState(item.scheduled_for ?? "");
   const [imagePath, setImagePath] = useState(item.image_path);
   const [newFile, setNewFile] = useState<File | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const editable = !item.reveal?.opened_at && !item.is_fallback;
 
   const refresh = () => {
@@ -156,6 +159,9 @@ export function ItemRow({ item, meta }: { item: Item; meta: string }) {
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-stone-400">
         <span>{meta}</span>
         <span className="flex gap-3">
+          <button type="button" onClick={() => setPreviewing(true)} className="hover:text-stone-700">
+            👀 معاينة
+          </button>
           {editable && (
             <button type="button" onClick={() => setEditing(true)} className="hover:text-stone-700">
               تعديل
@@ -170,6 +176,8 @@ export function ItemRow({ item, meta }: { item: Item; meta: string }) {
           </ConfirmButton>
         </span>
       </div>
+
+      {previewing && <PreviewModal item={item} category={category} onClose={() => setPreviewing(false)} />}
 
       {!!item.reveal?.comments.length && (
         <ul className="mt-3 flex flex-col gap-1 border-t border-brand-50 pt-2">
