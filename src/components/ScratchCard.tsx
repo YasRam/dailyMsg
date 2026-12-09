@@ -18,7 +18,7 @@ export function ScratchCard({
   children,
   onScratchStart,
   onComplete,
-  threshold = 0.55,
+  threshold = 0.3,
   brushSize = 34,
   label = "اخربشي هنا ✨",
 }: ScratchCardProps) {
