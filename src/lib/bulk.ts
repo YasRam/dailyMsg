@@ -11,6 +11,12 @@ function toItem(block: string): Parsed {
   return { body, url };
 }
 
+/** The whole text as one item (any number of lines); a link inside becomes its url. */
+export function parseSingle(text: string): Parsed | null {
+  const normalized = text.replace(/\r\n/g, "\n").trim();
+  return normalized ? toItem(normalized) : null;
+}
+
 /**
  * Turns the bulk textarea into items:
  * - Blank lines present → every block between blank lines is one item

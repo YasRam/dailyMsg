@@ -2,16 +2,17 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorText, type Category, type NewItem } from "../../lib/api";
-import { addDays, parseBulk } from "../../lib/bulk";
+import { addDays, parseBulk, parseSingle } from "../../lib/bulk";
 import { cairoDate } from "../../lib/date";
 import { deleteImage, uploadImage } from "../../lib/media";
 import { fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
 
-const PLACEHOLDER: Record<string, string> = {
-  scratch:
-    "اكتب هنا… كل سطر حاجة لوحدها.\nلو الرسالة أكتر من سطر، سيب سطر فاضي بين كل رسالة والتانية.\nلينك YouTube تحت الكلام بيبقى معاه في نفس الكارت.",
-  notification: "كل سطر جملة هتوصلها إشعار الساعة ١٠ الصبح.",
-  banner: "كل سطر جملة هتظهر فوق في الصفحة (بتتغير كل يوم).",
+type Mode = "single" | "multi";
+
+const PLACEHOLDER: Record<Mode, string> = {
+  single: "اكتب الرسالة… تقدر تكتبها في كذا سطر عادي.\nولو عايز أغنية معاها، حط لينك YouTube في أي سطر.",
+  multi:
+    "كل سطر = كارت لوحده.\nلو رسالة فيهم أكتر من سطر، سيب سطر فاضي بين كل رسالة والتانية.\nلينك YouTube تحت الكلام بيبقى معاه في نفس الكارت.",
 };
 
 interface Draft {
@@ -38,6 +39,7 @@ function buildDrafts(texts: ReturnType<typeof parseBulk>, files: File[], preview
 export function AddItemsForm({ category }: { category: Category }) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<Mode>("single");
   const [text, setText] = useState("");
   const [startDate, setStartDate] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -46,7 +48,21 @@ export function AddItemsForm({ category }: { category: Category }) {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
-  const drafts = useMemo(() => buildDrafts(parseBulk(text), files, previews), [text, files, previews]);
+  const drafts = useMemo(() => {
+    if (mode === "single") {
+      // the whole text (any number of lines) + first photo = one card
+      const single = parseSingle(text);
+      if (!single && !files.length) return [];
+      return [{ body: single?.body ?? null, url: single?.url ?? null, file: files[0] ?? null, preview: previews[0] ?? null }];
+    }
+    return buildDrafts(parseBulk(text), files, previews);
+  }, [mode, text, files, previews]);
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setFiles([]);
+    if (fileInput.current) fileInput.current.value = "";
+  };
 
   const reset = () => {
     setText("");
@@ -99,31 +115,49 @@ export function AddItemsForm({ category }: { category: Category }) {
   };
 
   // preview whenever there's a photo, a link, or more than one card
-  const showPreview = drafts.length > 1 || drafts.some((d) => d.file || d.url);
+  const showPreview = mode === "multi" && drafts.length > 0;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-sm">
-      <h2 className="font-bold">
-        ضيف {category.emoji} {category.name}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-bold">
+          ضيف {category.emoji} {category.name}
+        </h2>
+        <div className="flex rounded-full bg-stone-100 p-1 text-xs font-bold" role="radiogroup">
+          {(["single", "multi"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              onClick={() => switchMode(m)}
+              className={`rounded-full px-3 py-1 transition ${mode === m ? "bg-white text-brand-700 shadow-sm" : "text-stone-500"}`}
+            >
+              {m === "single" ? "واحدة" : "كذا واحدة"}
+            </button>
+          ))}
+        </div>
+      </div>
       <textarea
         rows={files.length ? 3 : 5}
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={
-          files.length ? "كلام مع الصور (اختياري) — السطر الأول للصورة الأولى وهكذا…" : PLACEHOLDER[category.delivery]
+          mode === "multi" && files.length
+            ? "كلام مع الصور (اختياري) — السطر الأول للصورة الأولى وهكذا…"
+            : PLACEHOLDER[mode]
         }
         className="resize-y rounded-2xl border border-stone-200 bg-white px-4 py-3 leading-relaxed outline-none focus:border-brand-500"
       />
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="cursor-pointer rounded-xl border border-dashed border-brand-200 px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50">
-          📷 {files.length ? `${files.length} صورة` : "ضيف صور"}
+          📷 {files.length ? (mode === "single" ? "صورة ✓" : `${files.length} صورة`) : mode === "single" ? "ضيف صورة" : "ضيف صور"}
           <input
             ref={fileInput}
             type="file"
             accept="image/*"
-            multiple
+            multiple={mode === "multi"}
             className="sr-only"
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           />
