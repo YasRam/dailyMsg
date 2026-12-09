@@ -36,18 +36,26 @@ export function Today() {
     return <p className="text-center text-stone-500">{errorText(today.error)}</p>;
   }
 
-  const { cards, bonus_pending, bonus_available, banner, events } = today.data;
+  const { morning = [], cards, bonus_pending, bonus_available, banner, events } = today.data;
 
   return (
     <>
       <div className="flex flex-col gap-2">
         <p className="text-sm text-stone-400">{formatDay(cairoDate())}</p>
         <h2 className="animate-ink-in font-display text-4xl leading-[1.6] text-stone-800">
-          {headline(cards.length + bonus_pending.length)}
+          {headline(morning.length + cards.length + bonus_pending.length)}
         </h2>
       </div>
 
       <Countdown events={events} />
+
+      {/* the morning sentence she got as a notification — already open */}
+      {morning.map((card) => (
+        <section key={card.id} className="flex flex-col gap-3">
+          <h3 className="font-display text-2xl text-stone-600">{cardTitle(card.category)}</h3>
+          <RevealableCard card={card} />
+        </section>
+      ))}
 
       {cards.map((card) => (
         <section key={card.id} className="flex flex-col gap-3">

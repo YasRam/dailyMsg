@@ -61,6 +61,8 @@ export interface EventRow {
 }
 
 export interface TodayState {
+  /** today's morning sentences (already delivered as a notification) */
+  morning: Card[];
   cards: Card[];
   bonus_pending: Card[];
   bonus_available: { category_id: number; name: string; emoji: string; count: number }[];

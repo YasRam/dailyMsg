@@ -46,7 +46,7 @@ function CategoryRow({ category }: { category: Category }) {
         </p>
         <p className="text-xs text-stone-500">
           {DELIVERY[category.delivery].label}
-          {category.delivery === "scratch" && ` · «${cardTitle(category)}»`}
+          {category.delivery !== "banner" && ` · «${cardTitle(category)}»`}
         </p>
         {category.fallback_text && (
           <p className="text-xs text-stone-400">لو فاضي: «{category.fallback_text}»</p>
@@ -136,7 +136,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
         ))}
       </fieldset>
 
-      {delivery === "scratch" && (
+      {delivery !== "banner" && (
         <label className="flex flex-col gap-1 text-xs text-stone-500">
           العنوان اللي فوق الكارت عند سارة
           <input
