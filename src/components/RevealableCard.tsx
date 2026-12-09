@@ -14,7 +14,7 @@ const pinkHeart = confetti.shapeFromText({ text: "💗", scalar: 2 });
 function heartsBurst() {
   const base = { origin: { y: 0.55 }, disableForReducedMotion: true, ticks: 220, gravity: 0.7 };
   confetti({ ...base, particleCount: 26, spread: 80, startVelocity: 32, shapes: [heart, pinkHeart], scalar: 2 });
-  confetti({ ...base, particleCount: 40, spread: 110, startVelocity: 26, shapes: ["circle"], scalar: 0.7, colors: ["#f0d49b", "#f5e2b8", "#fde7ee"] });
+  confetti({ ...base, particleCount: 40, spread: 110, startVelocity: 26, shapes: ["circle"], scalar: 0.7, colors: ["#e11d48", "#fb7185", "#fecdd3", "#fbbf24"] });
 }
 
 export function RevealableCard({ card }: { card: Card }) {

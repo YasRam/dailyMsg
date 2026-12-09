@@ -48,14 +48,14 @@ export function ScratchCard({
 
     // envelope paper: deep rose to rose-gold
     const g = c.createLinearGradient(0, 0, width, height);
-    g.addColorStop(0, "#6e1534");
-    g.addColorStop(0.55, "#a8385c");
-    g.addColorStop(1, "#d77f97");
+    g.addColorStop(0, "#fb7185");
+    g.addColorStop(0.5, "#e11d48");
+    g.addColorStop(1, "#9f1239");
     c.fillStyle = g;
     c.fillRect(0, 0, width, height);
 
     // fine engraved diagonal lines
-    c.strokeStyle = "rgba(255, 228, 200, 0.07)";
+    c.strokeStyle = "rgba(255, 255, 255, 0.06)";
     c.lineWidth = 1;
     c.beginPath();
     for (let x = -height; x < width; x += 9) {
@@ -65,7 +65,7 @@ export function ScratchCard({
     c.stroke();
 
     // envelope flap
-    c.strokeStyle = "rgba(240, 212, 155, 0.35)";
+    c.strokeStyle = "rgba(255, 255, 255, 0.3)";
     c.lineWidth = 1.2;
     c.beginPath();
     c.moveTo(14, 14);
@@ -74,14 +74,14 @@ export function ScratchCard({
     c.stroke();
 
     // gold frame
-    c.strokeStyle = "rgba(240, 212, 155, 0.6)";
+    c.strokeStyle = "rgba(255, 255, 255, 0.45)";
     c.lineWidth = 1.5;
     c.beginPath();
     c.roundRect(10, 10, width - 20, height - 20, 22);
     c.stroke();
 
     // a few gold sparkles
-    c.fillStyle = "rgba(245, 226, 184, 0.55)";
+    c.fillStyle = "rgba(255, 255, 255, 0.4)";
     for (let i = 0; i < 26; i++) {
       c.beginPath();
       c.arc(Math.random() * width, Math.random() * height, Math.random() * 1.6 + 0.4, 0, Math.PI * 2);
@@ -93,9 +93,9 @@ export function ScratchCard({
     const cy = height * 0.5;
     const r = Math.min(46, height * 0.17);
     const wax = c.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.15, cx, cy, r * 1.1);
-    wax.addColorStop(0, "#e06a8f");
-    wax.addColorStop(0.6, "#a5294f");
-    wax.addColorStop(1, "#5e0f2b");
+    wax.addColorStop(0, "#fb7185");
+    wax.addColorStop(0.6, "#be123c");
+    wax.addColorStop(1, "#881337");
     c.fillStyle = wax;
     c.beginPath();
     for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 18) {
@@ -112,7 +112,7 @@ export function ScratchCard({
     c.fill();
     c.shadowColor = "transparent";
 
-    c.strokeStyle = "rgba(255, 214, 180, 0.35)";
+    c.strokeStyle = "rgba(255, 255, 255, 0.35)";
     c.lineWidth = 1.5;
     c.beginPath();
     c.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
@@ -121,7 +121,7 @@ export function ScratchCard({
     // embossed heart
     const s = r * 0.42;
     const hy = cy + s * 0.12;
-    c.fillStyle = "#f0d49b";
+    c.fillStyle = "#ffffff";
     c.beginPath();
     c.moveTo(cx, hy + s * 0.55);
     c.bezierCurveTo(cx - s * 1.25, hy - s * 0.25, cx - s * 0.6, hy - s * 1.15, cx, hy - s * 0.45);
@@ -129,7 +129,7 @@ export function ScratchCard({
     c.fill();
 
     // label
-    c.fillStyle = "#fde7ee";
+    c.fillStyle = "#ffffff";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.font = '700 24px "Aref Ruqaa", "Amiri", serif';

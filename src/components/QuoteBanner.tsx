@@ -3,32 +3,21 @@ import { DEFAULT_QUOTES } from "../lib/config";
 import { dayIndex } from "../lib/date";
 import { mediaUrl } from "../lib/media";
 
-/** The day's sentence — set as calligraphy on the night sky, no box. */
-export function QuoteBanner({ banner, tone = "night" }: { banner: Banner | null; tone?: "night" | "paper" }) {
+/** The day's sentence (bottom of Sara's page and in ذكرياتنا). */
+export function QuoteBanner({ banner }: { banner: Banner | null; tone?: "night" | "paper" }) {
   const body = banner ? banner.body : DEFAULT_QUOTES[dayIndex() % DEFAULT_QUOTES.length];
+  const emoji = banner?.emoji ?? "✨";
   const image = mediaUrl(banner?.image_path);
-  const night = tone === "night";
 
   return (
-    <figure className="flex flex-col items-center gap-4 px-2 text-center">
-      <span aria-hidden className={`text-2xl ${night ? "text-gold-400" : "text-brand-500"}`}>
-        ❦
-      </span>
-      {image && (
-        <img
-          src={image}
-          alt=""
-          className="max-h-72 w-full rounded-[28px] object-cover ring-1 ring-gold-400/40"
-          loading="lazy"
-        />
-      )}
+    <blockquote className="overflow-hidden rounded-[28px] border border-brand-100 bg-white/70 text-center shadow-sm">
+      {image && <img src={image} alt="" className="max-h-72 w-full object-cover" loading="lazy" />}
       {body && (
-        <blockquote
-          className={`max-w-[26ch] font-display text-3xl leading-[1.7] ${night ? "text-petal-100" : "text-ink"}`}
-        >
+        <p className="px-5 py-5 font-display text-2xl leading-[1.7] text-stone-700">
+          <span aria-hidden>{emoji} </span>
           {body}
-        </blockquote>
+        </p>
       )}
-    </figure>
+    </blockquote>
   );
 }

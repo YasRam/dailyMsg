@@ -33,7 +33,7 @@ export function Today() {
 
   if (today.isLoading) return <FullScreenSpinner />;
   if (today.isError || !today.data) {
-    return <p className="text-center text-petal-100/70">{errorText(today.error)}</p>;
+    return <p className="text-center text-stone-500">{errorText(today.error)}</p>;
   }
 
   const { cards, bonus_pending, bonus_available, banner, events } = today.data;
@@ -41,8 +41,8 @@ export function Today() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <p className="text-sm text-gold-300/80">{formatDay(cairoDate())}</p>
-        <h2 className="animate-ink-in font-display text-4xl leading-[1.6] text-petal-100">
+        <p className="text-sm text-stone-400">{formatDay(cairoDate())}</p>
+        <h2 className="animate-ink-in font-display text-4xl leading-[1.6] text-stone-800">
           {headline(cards.length + bonus_pending.length)}
         </h2>
       </div>
@@ -51,14 +51,14 @@ export function Today() {
 
       {cards.map((card) => (
         <section key={card.id} className="flex flex-col gap-3">
-          <h3 className="font-display text-2xl text-petal-200">{cardTitle(card.category)}</h3>
+          <h3 className="font-display text-2xl text-stone-600">{cardTitle(card.category)}</h3>
           <RevealableCard card={card} />
         </section>
       ))}
 
       {bonus_pending.map((card) => (
         <section key={card.id} className="flex flex-col gap-3">
-          <h3 className="font-display text-2xl text-gold-300">🎁 {card.category.name} زيادة</h3>
+          <h3 className="font-display text-2xl text-stone-600">🎁 {card.category.name} زيادة</h3>
           <RevealableCard card={card} />
         </section>
       ))}
@@ -71,7 +71,7 @@ export function Today() {
             type="button"
             onClick={() => claimBonus.mutate(b.category_id)}
             disabled={claimBonus.isPending}
-            className="animate-glow rounded-[28px] border border-gold-400/60 bg-night-700/50 py-5 font-display text-2xl text-gold-300 backdrop-blur-sm transition hover:bg-night-600/60 active:scale-[0.98] disabled:opacity-50"
+            className="animate-glow rounded-[28px] border-2 border-dashed border-brand-200 bg-white py-5 font-display text-2xl text-brand-700 transition hover:bg-brand-50 active:scale-[0.98] disabled:opacity-50"
           >
             🎁 فيه {b.name} زيادة مستنياكي {b.emoji}
           </button>

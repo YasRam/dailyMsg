@@ -1,38 +1,19 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   «جواب حب بالليل» — night-plum sky, letter paper, rose & candle gold.
+   Original light rose palette.
    Display: Aref Ruqaa (love-letter calligraphy). Text: Amiri (naskh).
    ------------------------------------------------------------------ */
 @theme {
   --font-sans: "Amiri", "Noto Naskh Arabic", serif;
   --font-display: "Aref Ruqaa", "Amiri", serif;
 
-  --color-night-950: #1a0b16;
-  --color-night-900: #22101d;
-  --color-night-800: #2a1424;
-  --color-night-700: #3d1b34;
-  --color-night-600: #55264a;
-
-  --color-petal-50: #fff1f5;
-  --color-petal-100: #fde7ee;
-  --color-petal-200: #f2b5c4;
-  --color-petal-300: #e98fa6;
-
-  --color-gold-200: #f5e2b8;
-  --color-gold-300: #f0d49b;
-  --color-gold-400: #e8c27a;
-  --color-gold-500: #c99a45;
-
-  --color-paper: #fff4ec;
-  --color-ink: #3b1830;
-
-  --color-brand-50: #fdf0f4;
-  --color-brand-100: #f9dbe5;
-  --color-brand-200: #f2b5c4;
-  --color-brand-500: #d65f86;
-  --color-brand-600: #c2456e;
-  --color-brand-700: #9e3458;
+  --color-brand-50: #fff1f2;
+  --color-brand-100: #ffe4e6;
+  --color-brand-200: #fecdd3;
+  --color-brand-500: #f43f5e;
+  --color-brand-600: #e11d48;
+  --color-brand-700: #be123c;
 
   --animate-ink-in: ink-in 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-unfold: unfold 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -74,15 +55,15 @@
     100% { transform: scale(1); }
   }
   @keyframes glow {
-    0%, 100% { box-shadow: 0 0 0 0 rgb(232 194 122 / 0); }
-    50% { box-shadow: 0 0 28px 2px rgb(232 194 122 / 0.35); }
+    0%, 100% { box-shadow: 0 0 0 0 rgb(225 29 72 / 0); }
+    50% { box-shadow: 0 0 24px 2px rgb(225 29 72 / 0.25); }
   }
 }
 
 html,
 body {
-  background: #fdf6f8;
-  color: var(--color-ink);
+  background: #fff7f5;
+  color: #292524;
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
@@ -92,7 +73,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-gold-400);
+  outline: 2px solid var(--color-brand-200);
   outline-offset: 3px;
 }
 
