@@ -5,11 +5,11 @@ import { api, errorText, type Category, type NewItem } from "../../lib/api";
 import { addDays, parseBulk } from "../../lib/bulk";
 import { cairoDate } from "../../lib/date";
 import { deleteImage, uploadImage } from "../../lib/media";
-import { fetchYouTubeMeta, getYouTubeId } from "../../lib/youtube";
+import { fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
 
 const PLACEHOLDER: Record<string, string> = {
   scratch:
-    "اكتب هنا… كل سطر حاجة لوحدها.\nلو الرسالة أكتر من سطر، سيب سطر فاضي بين كل رسالة والتانية.\nلينكات YouTube بتشتغل جوّه الكارت.",
+    "اكتب هنا… كل سطر حاجة لوحدها.\nلو الرسالة أكتر من سطر، سيب سطر فاضي بين كل رسالة والتانية.\nلينك YouTube تحت الكلام بيبقى معاه في نفس الكارت.",
   notification: "كل سطر جملة هتوصلها إشعار الساعة ١٠ الصبح.",
   banner: "كل سطر جملة هتظهر فوق في الصفحة (بتتغير كل يوم).",
 };
@@ -98,7 +98,8 @@ export function AddItemsForm({ category }: { category: Category }) {
     if (drafts.length) add.mutate();
   };
 
-  const showPreview = files.length > 0 && drafts.length > 0;
+  // preview whenever there's a photo, a link, or more than one card
+  const showPreview = drafts.length > 1 || drafts.some((d) => d.file || d.url);
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-sm">
@@ -142,18 +143,27 @@ export function AddItemsForm({ category }: { category: Category }) {
       </div>
 
       {showPreview && (
-        <ul className="grid grid-cols-3 gap-2">
-          {drafts.map((d, i) => (
-            <li key={i} className="overflow-hidden rounded-xl border border-stone-100 bg-stone-50 text-xs">
-              {d.preview ? (
-                <img src={d.preview} alt="" className="aspect-square w-full object-cover" />
-              ) : (
-                <div className="grid aspect-square place-items-center text-2xl">📝</div>
-              )}
-              <p className="truncate px-2 py-1 text-stone-600">{d.body ?? "—"}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-bold text-stone-500">
+            هيتضاف {drafts.length === 1 ? "كارت واحد" : drafts.length === 2 ? "كارتين" : `${drafts.length} كروت`}:
+          </p>
+          <ul className="grid grid-cols-3 gap-2">
+            {drafts.map((d, i) => {
+              const yt = getYouTubeId(d.url);
+              const thumb = d.preview ?? (yt ? youTubeThumbnail(yt) : null);
+              return (
+                <li key={i} className="overflow-hidden rounded-xl border border-stone-100 bg-stone-50 text-xs">
+                  {thumb ? (
+                    <img src={thumb} alt="" className="aspect-square w-full object-cover" />
+                  ) : (
+                    <div className="grid aspect-square place-items-center text-2xl">{d.url ? "🔗" : "📝"}</div>
+                  )}
+                  <p className="truncate px-2 py-1 text-stone-600">{d.body ?? (yt ? "▶️ YouTube" : "—")}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
