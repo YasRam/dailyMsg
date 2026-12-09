@@ -1,18 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorText } from "../../lib/api";
-import { RECEIVER_NAME } from "../../lib/config";
-import { cairoDate, cairoHour, formatDay } from "../../lib/date";
+import { cairoDate, formatDay } from "../../lib/date";
 import { RevealableCard } from "../../components/RevealableCard";
 import { Countdown } from "../../components/Countdown";
 import { QuoteBanner } from "../../components/QuoteBanner";
 import { FullScreenSpinner } from "../../components/Layout";
 
-function greeting() {
-  const h = cairoHour();
-  if (h >= 5 && h < 12) return `صباح الخير يا ${RECEIVER_NAME} ☀️`;
-  if (h >= 12 && h < 18) return `أهلاً يا ${RECEIVER_NAME} 🌸`;
-  return `مساء الخير يا ${RECEIVER_NAME} 🌙`;
+/** "عندك النهارده ٣ رسايل مهمة تبيّن حبي ليكي" with correct Arabic counting. */
+function headline(count: number) {
+  if (count === 0) return "النهارده مفيش كروت… بس حبي ليكي موجود كل يوم 🤍";
+  const phrase =
+    count === 1
+      ? "رسالة مهمة"
+      : count === 2
+        ? "رسالتين مهمين"
+        : count <= 10
+          ? `${count} رسايل مهمة`
+          : `${count} رسالة مهمة`;
+  return `عندك النهارده ${phrase} تبيّن حبي ليكي 🤍`;
 }
 
 export function Today() {
@@ -35,18 +41,11 @@ export function Today() {
   return (
     <>
       <div>
-        <h2 className="text-2xl font-extrabold">{greeting()}</h2>
-        <p className="text-sm text-stone-400">{formatDay(cairoDate())}</p>
+        <h2 className="text-2xl leading-snug font-extrabold">{headline(cards.length + bonus_pending.length)}</h2>
+        <p className="mt-1 text-sm text-stone-400">{formatDay(cairoDate())}</p>
       </div>
 
-      <QuoteBanner banner={banner} />
       <Countdown events={events} />
-
-      {cards.length === 0 && (
-        <p className="rounded-3xl bg-white p-8 text-center text-stone-500 shadow-sm">
-          مفيش كروت النهارده… بس أكيد فيه حد بيفكر فيكي 🤍
-        </p>
-      )}
 
       {cards.map((card) => (
         <section key={card.id} className="flex flex-col gap-3">
@@ -79,6 +78,11 @@ export function Today() {
             🎁 فيه {b.name} زيادة مستنياكي {b.emoji}
           </button>
         ))}
+
+      {/* fixed sentence lives alone at the bottom so it never pushes the cards down */}
+      <section className="mt-4 border-t border-brand-100 pt-6">
+        <QuoteBanner banner={banner} />
+      </section>
     </>
   );
 }
