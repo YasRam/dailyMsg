@@ -155,16 +155,20 @@ export function ItemRow({ item, meta }: { item: Item; meta: string }) {
 
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-stone-400">
         <span>{meta}</span>
-        {editable && (
-          <span className="flex gap-3">
+        <span className="flex gap-3">
+          {editable && (
             <button type="button" onClick={() => setEditing(true)} className="hover:text-stone-700">
               تعديل
             </button>
-            <ConfirmButton onConfirm={() => remove.mutate()} className="hover:text-brand-700">
-              مسح
-            </ConfirmButton>
-          </span>
-        )}
+          )}
+          <ConfirmButton
+            onConfirm={() => remove.mutate()}
+            confirmText={item.reveal?.opened_at ? "هتتمسح من ذكرياتنا كمان، متأكد؟" : "متأكد؟"}
+            className="hover:text-brand-700"
+          >
+            مسح
+          </ConfirmButton>
+        </span>
       </div>
 
       {!!item.reveal?.comments.length && (

@@ -118,7 +118,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   no_bonus: "مفيش حاجة زيادة متاحة دلوقتي.",
   forbidden: "مينفعش.",
   not_found: "مش موجود.",
-  locked: "دي اتفتحت خلاص، مينفعش تتعدّل أو تتمسح.",
+  locked: "دي اتفتحت خلاص، مينفعش تتعدّل (بس ممكن تتمسح).",
 };
 
 export function errorText(error: unknown): string {
