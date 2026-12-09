@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorText, notify, type Comment } from "../lib/api";
 import { formatDateTime } from "../lib/date";
+import { CommentBody, commentPreview } from "./CommentBody";
 
 const QUICK = ["❤️", "🥹", "😍", "😂", "🔥", "🤍"];
 
@@ -26,7 +27,7 @@ export function CommentBox({ revealId, categoryName, initial }: CommentBoxProps)
       const comment = await api.addComment(revealId, trimmed);
       setComments((prev) => [...prev, comment]);
       setText("");
-      notify("comment_added", { category: categoryName, body: trimmed });
+      notify("comment_added", { category: categoryName, body: commentPreview(trimmed) });
       queryClient.invalidateQueries({ queryKey: ["archive"] });
     } catch (error) {
       toast.error(errorText(error));
@@ -46,7 +47,7 @@ export function CommentBox({ revealId, categoryName, initial }: CommentBoxProps)
         <ul className="flex flex-col gap-2">
           {comments.map((c) => (
             <li key={c.id} className="rounded-2xl bg-brand-50 px-4 py-2">
-              <p className="whitespace-pre-wrap">{c.body}</p>
+              <CommentBody body={c.body} />
               <time className="text-[11px] text-stone-400" dateTime={c.created_at}>
                 {formatDateTime(c.created_at)}
               </time>
@@ -75,7 +76,7 @@ export function CommentBox({ revealId, categoryName, initial }: CommentBoxProps)
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={1000}
-          placeholder="اكتبي كومنت…"
+          placeholder="اكتبي كومنت… أو حطي لينك أغنية 🎵"
           className="min-w-0 flex-1 rounded-2xl border border-stone-200 bg-white px-4 py-2 outline-none focus:border-brand-500"
         />
         <button

@@ -7,6 +7,7 @@ import { fetchYouTubeMeta, getYouTubeId } from "../../lib/youtube";
 import { deleteImage, mediaUrl, uploadImage } from "../../lib/media";
 import { ConfirmButton } from "../../components/ConfirmButton";
 import { PreviewModal } from "../../components/PreviewModal";
+import { CommentBody } from "../../components/CommentBody";
 import type { Category } from "../../lib/api";
 
 export function ItemRow({ item, meta, category }: { item: Item; meta: string; category: Category }) {
@@ -201,8 +202,8 @@ export function ItemRow({ item, meta, category }: { item: Item; meta: string; ca
         <ul className="mt-3 flex flex-col gap-1 border-t border-brand-50 pt-2">
           {item.reveal.comments.map((c) => (
             <li key={c.id} className="rounded-xl bg-brand-50 px-3 py-1.5 text-sm">
-              💬 {c.body}
-              <span className="ms-2 text-[11px] text-stone-400">{formatDateTime(c.created_at)}</span>
+              <CommentBody body={`💬 ${c.body}`} />
+              <span className="text-[11px] text-stone-400">{formatDateTime(c.created_at)}</span>
             </li>
           ))}
         </ul>
