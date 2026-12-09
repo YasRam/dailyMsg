@@ -66,6 +66,15 @@ export function ItemRow({ item, meta, category }: { item: Item; meta: string; ca
     onError: (error) => toast.error(errorText(error)),
   });
 
+  const relock = useMutation({
+    mutationFn: () => api.relockItem(item.id),
+    onSuccess: () => {
+      toast.success("رجعت مقفولة ↩️ هتظهرلها النهارده تخربشها تاني");
+      refresh();
+    },
+    onError: (error) => toast.error(errorText(error)),
+  });
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (body.trim() || url.trim() || imagePath || newFile) save.mutate();
@@ -162,6 +171,15 @@ export function ItemRow({ item, meta, category }: { item: Item; meta: string; ca
           <button type="button" onClick={() => setPreviewing(true)} className="hover:text-stone-700">
             👀 معاينة
           </button>
+          {item.reveal?.opened_at && category.delivery === "scratch" && (
+            <ConfirmButton
+              onConfirm={() => relock.mutate()}
+              confirmText="ترجع مقفولة؟"
+              className="hover:text-brand-700"
+            >
+              ↩️ تتخربش تاني
+            </ConfirmButton>
+          )}
           {editable && (
             <button type="button" onClick={() => setEditing(true)} className="hover:text-stone-700">
               تعديل

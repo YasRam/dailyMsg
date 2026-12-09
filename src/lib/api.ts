@@ -179,6 +179,7 @@ export const api = {
       p_image_path: i.image_path,
     }),
   deleteItem: (id: number) => rpc<void>("delete_item", { p_id: id }),
+  relockItem: (id: number) => rpc<void>("relock_item", { p_item_id: id }),
   grantBonus: (categoryId: number) => rpc<{ unused_bonus: number }>("grant_bonus", { p_category_id: categoryId }),
   listEvents: () => rpc<{ upcoming: EventOccurrence[]; all: EventRow[] }>("list_events"),
   saveEvent: (e: { id?: number; title: string; emoji: string; event_date: string; yearly: boolean }) =>
