@@ -127,7 +127,7 @@ async function morningForSara() {
     results.push(
       await sendTo("receiver", {
         title: `صباح الخير يا ${RECEIVER_NAME} ☀️`,
-        body: "كروت النهارده وصلت، ادخلي اخربشيها ✨",
+        body: "فيه حاجة مستنياكي 💌",
         url: "/",
         tag: "morning",
       }),
@@ -137,7 +137,7 @@ async function morningForSara() {
       results.push(
         await sendTo("receiver", {
           title: `صباح الخير يا ${RECEIVER_NAME} ${t.emoji}`,
-          body: clip(t.body, 240) || "صورة حلوة مستنياكي 📸",
+          body: clip(t.body, 240) || "فيه حاجة مستنياكي 💌",
           url: "/",
           tag: `morning-${i}`,
           image: mediaUrl(t.image_path),

@@ -3,16 +3,6 @@ import { toast } from "sonner";
 import type { Role } from "../lib/api";
 import { enablePush, getPushStatus, type PushStatus } from "../lib/push";
 
-const COPY: Record<Role, { title: string; body: string }> = {
-  receiver: {
-    title: "فعّلي الإشعارات 🔔",
-    body: "عشان توصلك جملة حلوة كل يوم الساعة ١٠ الصبح، وتعرفي لما يكون فيه حاجة جديدة مستنياكي.",
-  },
-  sender: {
-    title: "فعّل الإشعارات 🔔",
-    body: "عشان يجيلك تذكير بالليل لو بكرة ناقصه حاجات، وتعرف لما سارة تفتح أو تعلّق.",
-  },
-};
 
 export function PushToggle({ role }: { role: Role }) {
   const [status, setStatus] = useState<PushStatus | "loading">("loading");
@@ -37,7 +27,9 @@ export function PushToggle({ role }: { role: Role }) {
       <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <p className="font-bold">الإشعارات مقفولة 🔕</p>
         <p className="mt-1">
-          من Chrome: اضغط على 🔒 جنب اللينك ← Permissions ← Notifications ← Allow، وبعدها اعمل refresh.
+          {role === "receiver"
+            ? "من Chrome: 🔒 جنب اللينك ← Permissions ← Notifications ← Allow"
+            : "من Chrome: اضغط على 🔒 جنب اللينك ← Permissions ← Notifications ← Allow، وبعدها اعمل refresh."}
         </p>
       </div>
     );
@@ -56,12 +48,27 @@ export function PushToggle({ role }: { role: Role }) {
     }
   };
 
-  const copy = COPY[role];
+  if (role === "receiver") {
+    // minimal on purpose: no hint about schedules or daily messages
+    return (
+      <button
+        type="button"
+        onClick={enable}
+        disabled={busy}
+        className="self-start rounded-full border border-brand-200 bg-white px-4 py-2 text-sm font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+      >
+        🔔 فعّلي الإشعارات
+      </button>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3 rounded-3xl border-2 border-brand-200 bg-white p-5 shadow-sm">
       <div>
-        <p className="font-bold text-brand-700">{copy.title}</p>
-        <p className="mt-1 text-sm text-stone-500">{copy.body}</p>
+        <p className="font-bold text-brand-700">فعّل الإشعارات 🔔</p>
+        <p className="mt-1 text-sm text-stone-500">
+          عشان يجيلك تذكير بالليل لو بكرة ناقصه حاجات، وتعرف لما سارة تفتح أو تعلّق.
+        </p>
       </div>
       <button
         type="button"
