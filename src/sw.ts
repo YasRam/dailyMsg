@@ -16,6 +16,7 @@ interface PushData {
   body?: string;
   url?: string;
   tag?: string;
+  image?: string;
 }
 
 self.addEventListener("push", (event) => {
@@ -32,6 +33,8 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       tag: data.tag,
+      // big picture on Android (not in the TS lib typings yet)
+      ...(data.image ? { image: data.image } : {}),
       lang: "ar",
       dir: "rtl",
       data: { url: data.url ?? "/" },

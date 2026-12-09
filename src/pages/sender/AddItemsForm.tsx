@@ -1,40 +1,92 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorText, type Category, type NewItem } from "../../lib/api";
 import { addDays, parseBulk } from "../../lib/bulk";
 import { cairoDate } from "../../lib/date";
+import { deleteImage, uploadImage } from "../../lib/media";
 import { fetchYouTubeMeta, getYouTubeId } from "../../lib/youtube";
 
 const PLACEHOLDER: Record<string, string> = {
-  scratch: "اكتب هنا… كل سطر حاجة لوحدها.\nلو الرسالة أكتر من سطر، سيب سطر فاضي بين كل رسالة والتانية.\nلينكات YouTube بتشتغل جوّه الكارت.",
+  scratch:
+    "اكتب هنا… كل سطر حاجة لوحدها.\nلو الرسالة أكتر من سطر، سيب سطر فاضي بين كل رسالة والتانية.\nلينكات YouTube بتشتغل جوّه الكارت.",
   notification: "كل سطر جملة هتوصلها إشعار الساعة ١٠ الصبح.",
   banner: "كل سطر جملة هتظهر فوق في الصفحة (بتتغير كل يوم).",
 };
 
+interface Draft {
+  body: string | null;
+  url: string | null;
+  file: File | null;
+  preview: string | null;
+}
+
+/**
+ * Pairs text entries with photos in order: photo 1 ↔ line 1, photo 2 ↔ line 2…
+ * Extra photos get no text; extra lines become text-only items.
+ */
+function buildDrafts(texts: ReturnType<typeof parseBulk>, files: File[], previews: string[]): Draft[] {
+  const n = Math.max(texts.length, files.length);
+  return Array.from({ length: n }, (_, i) => ({
+    body: texts[i]?.body ?? null,
+    url: texts[i]?.url ?? null,
+    file: files[i] ?? null,
+    preview: previews[i] ?? null,
+  }));
+}
+
 export function AddItemsForm({ category }: { category: Category }) {
   const queryClient = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [startDate, setStartDate] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
 
-  const parsed = useMemo(() => parseBulk(text), [text]);
+  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+
+  const drafts = useMemo(() => buildDrafts(parseBulk(text), files, previews), [text, files, previews]);
+
+  const reset = () => {
+    setText("");
+    setStartDate("");
+    setFiles([]);
+    if (fileInput.current) fileInput.current.value = "";
+  };
 
   const add = useMutation({
     mutationFn: async () => {
-      const items: NewItem[] = await Promise.all(
-        parsed.map(async (p, i) => ({
-          body: p.body,
-          url: p.url,
-          meta: p.url && getYouTubeId(p.url) ? await fetchYouTubeMeta(p.url) : {},
-          scheduled_for: startDate ? addDays(startDate, i) : null,
-        })),
-      );
-      return api.addItems(category.id, items);
+      const uploaded: string[] = [];
+      try {
+        const items: NewItem[] = [];
+        for (const [i, d] of drafts.entries()) {
+          let image_path: string | null = null;
+          if (d.file) {
+            setProgress(`بيترفع ${uploaded.length + 1} من ${files.length}…`);
+            image_path = await uploadImage(d.file);
+            uploaded.push(image_path);
+          }
+          items.push({
+            body: d.body,
+            url: d.url,
+            meta: d.url && getYouTubeId(d.url) ? await fetchYouTubeMeta(d.url) : {},
+            image_path,
+            scheduled_for: startDate ? addDays(startDate, i) : null,
+          });
+        }
+        setProgress("بيتحفظ…");
+        return await api.addItems(category.id, items);
+      } catch (error) {
+        await Promise.all(uploaded.map(deleteImage)); // don't leave orphan images
+        throw error;
+      } finally {
+        setProgress(null);
+      }
     },
     onSuccess: (count) => {
       toast.success(count === 1 ? "اتضافت 💌" : `اتضاف ${count} 💌`);
-      setText("");
-      setStartDate("");
+      reset();
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
@@ -43,8 +95,10 @@ export function AddItemsForm({ category }: { category: Category }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (parsed.length) add.mutate();
+    if (drafts.length) add.mutate();
   };
+
+  const showPreview = files.length > 0 && drafts.length > 0;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-sm">
@@ -52,15 +106,59 @@ export function AddItemsForm({ category }: { category: Category }) {
         ضيف {category.emoji} {category.name}
       </h2>
       <textarea
-        rows={5}
+        rows={files.length ? 3 : 5}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={PLACEHOLDER[category.delivery]}
+        placeholder={
+          files.length ? "كلام مع الصور (اختياري) — السطر الأول للصورة الأولى وهكذا…" : PLACEHOLDER[category.delivery]
+        }
         className="resize-y rounded-2xl border border-stone-200 bg-white px-4 py-3 leading-relaxed outline-none focus:border-brand-500"
       />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="cursor-pointer rounded-xl border border-dashed border-brand-200 px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50">
+          📷 {files.length ? `${files.length} صورة` : "ضيف صور"}
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+          />
+        </label>
+        {files.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setFiles([]);
+              if (fileInput.current) fileInput.current.value = "";
+            }}
+            className="text-xs text-stone-400 underline"
+          >
+            شيل الصور
+          </button>
+        )}
+      </div>
+
+      {showPreview && (
+        <ul className="grid grid-cols-3 gap-2">
+          {drafts.map((d, i) => (
+            <li key={i} className="overflow-hidden rounded-xl border border-stone-100 bg-stone-50 text-xs">
+              {d.preview ? (
+                <img src={d.preview} alt="" className="aspect-square w-full object-cover" />
+              ) : (
+                <div className="grid aspect-square place-items-center text-2xl">📝</div>
+              )}
+              <p className="truncate px-2 py-1 text-stone-600">{d.body ?? "—"}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm text-stone-500">
-          {parsed.length > 1 ? "وزّعهم من يوم" : "تاريخ (اختياري)"}
+          {drafts.length > 1 ? "وزّعهم من يوم" : "تاريخ (اختياري)"}
           <input
             type="date"
             min={cairoDate()}
@@ -75,16 +173,16 @@ export function AddItemsForm({ category }: { category: Category }) {
           </button>
         )}
         <button
-          disabled={add.isPending || parsed.length === 0}
+          disabled={add.isPending || drafts.length === 0}
           className="ms-auto rounded-xl bg-brand-600 px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-700 disabled:opacity-40"
         >
-          {add.isPending ? "بيتضاف…" : parsed.length > 1 ? `ضيف ${parsed.length}` : "ضيف"}
+          {progress ?? (drafts.length > 1 ? `ضيف ${drafts.length}` : "ضيف")}
         </button>
       </div>
       <p className="text-xs text-stone-400">
         {startDate
-          ? parsed.length > 1
-            ? `هيتوزعوا يوم ورا يوم ابتداءً من التاريخ ده.`
+          ? drafts.length > 1
+            ? "هيتوزعوا يوم ورا يوم ابتداءً من التاريخ ده."
             : "هتظهر في اليوم ده بالظبط."
           : "من غير تاريخ ← بتدخل الطابور، وواحدة بتظهر كل يوم."}
       </p>

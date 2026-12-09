@@ -1,21 +1,29 @@
 import LiteYouTubeEmbed from "react-lite-youtube-embed";
 import "react-lite-youtube-embed/dist/LiteYouTubeEmbed.css";
 import type { ItemMeta } from "../lib/api";
+import { mediaUrl } from "../lib/media";
 import { getYouTubeId } from "../lib/youtube";
 
 interface CardContentProps {
   body: string | null;
   url: string | null;
   meta: ItemMeta | null;
+  imagePath?: string | null;
 }
 
-/** Renders an item: YouTube player, external link and/or text. */
-export function CardContent({ body, url, meta }: CardContentProps) {
+/** Renders an item: image, YouTube player, external link and/or text. */
+export function CardContent({ body, url, meta, imagePath }: CardContentProps) {
   const videoId = getYouTubeId(url);
+  const image = mediaUrl(imagePath);
   const title = meta?.title ?? body ?? "";
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
+      {image && (
+        <a href={image} target="_blank" rel="noreferrer" className="block w-full overflow-hidden rounded-2xl">
+          <img src={image} alt={body ?? ""} className="max-h-[70dvh] w-full object-cover" loading="lazy" />
+        </a>
+      )}
       {videoId && (
         <div className="w-full overflow-hidden rounded-2xl" dir="ltr">
           <LiteYouTubeEmbed id={videoId} title={title || "YouTube"} poster="hqdefault" noCookie />

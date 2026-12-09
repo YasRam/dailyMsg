@@ -32,6 +32,7 @@ export interface Card {
   body: string | null;
   url: string | null;
   meta: ItemMeta | null;
+  image_path: string | null;
   is_fallback: boolean;
   comments: Comment[];
 }
@@ -59,12 +60,19 @@ export interface TodayState {
   cards: Card[];
   bonus_pending: Card[];
   bonus_available: { category_id: number; name: string; emoji: string; count: number }[];
-  banner: { body: string; emoji: string } | null;
+  banner: Banner | null;
   events: EventOccurrence[];
+}
+
+export interface Banner {
+  body: string | null;
+  emoji: string;
+  image_path: string | null;
 }
 
 export interface ArchiveDay {
   date: string;
+  banner: Banner | null;
   items: Card[];
 }
 
@@ -84,6 +92,7 @@ export interface Item {
   body: string | null;
   url: string | null;
   meta: ItemMeta;
+  image_path: string | null;
   scheduled_for: string | null;
   is_fallback: boolean;
   created_at: string;
@@ -100,6 +109,7 @@ export interface NewItem {
   body: string | null;
   url: string | null;
   meta?: ItemMeta;
+  image_path?: string | null;
   scheduled_for: string | null;
 }
 
@@ -152,13 +162,21 @@ export const api = {
   listItems: () => rpc<Item[]>("list_items"),
   addItems: (categoryId: number, items: NewItem[]) =>
     rpc<number>("add_items", { p_category_id: categoryId, p_items: items }),
-  saveItem: (i: { id: number; body: string | null; url: string | null; meta?: ItemMeta; scheduled_for: string | null }) =>
+  saveItem: (i: {
+    id: number;
+    body: string | null;
+    url: string | null;
+    meta?: ItemMeta;
+    image_path: string | null;
+    scheduled_for: string | null;
+  }) =>
     rpc<number>("save_item", {
       p_id: i.id,
       p_body: i.body,
       p_url: i.url,
       p_meta: i.meta ?? null,
       p_scheduled_for: i.scheduled_for,
+      p_image_path: i.image_path,
     }),
   deleteItem: (id: number) => rpc<void>("delete_item", { p_id: id }),
   grantBonus: (categoryId: number) => rpc<{ unused_bonus: number }>("grant_bonus", { p_category_id: categoryId }),

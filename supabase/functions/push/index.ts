@@ -23,6 +23,7 @@ interface PushPayload {
   body: string;
   url: string;
   tag?: string;
+  image?: string;
 }
 
 const env = (key: string, fallback?: string) => {
@@ -35,6 +36,8 @@ const SENDER_REMINDER_HOUR = Number(env("SENDER_REMINDER_HOUR", "21"));
 const RECEIVER_NOTIFY_HOUR = Number(env("RECEIVER_NOTIFY_HOUR", "10"));
 const RECEIVER_NAME = env("RECEIVER_NAME", "سارة");
 const APP_URL = env("APP_URL", "/");
+const mediaUrl = (path?: string | null) =>
+  path ? `${env("SUPABASE_URL")}/storage/v1/object/public/media/${path}` : undefined;
 
 webpush.setVapidDetails(
   env("VAPID_SUBJECT"),
@@ -112,7 +115,7 @@ async function sendTo(role: Role, payload: PushPayload) {
 }
 
 // ---------- Scheduled jobs ----------
-interface MorningText { emoji: string; name: string; body: string }
+interface MorningText { emoji: string; name: string; body: string; image_path: string | null }
 interface DueEvent { title: string; emoji: string; days_left: number; years: number | null }
 
 async function morningForSara() {
@@ -134,9 +137,10 @@ async function morningForSara() {
       results.push(
         await sendTo("receiver", {
           title: `صباح الخير يا ${RECEIVER_NAME} ${t.emoji}`,
-          body: clip(t.body, 240),
+          body: clip(t.body, 240) || "صورة حلوة مستنياكي 📸",
           url: "/",
           tag: `morning-${i}`,
+          image: mediaUrl(t.image_path),
         }),
       );
     }

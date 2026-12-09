@@ -5,6 +5,7 @@ import { formatDay } from "../../lib/date";
 import { FullScreenSpinner } from "../../components/Layout";
 import { CardContent } from "../../components/CardContent";
 import { CommentBox } from "../../components/CommentBox";
+import { QuoteBanner } from "../../components/QuoteBanner";
 
 export function Archive() {
   const archive = useQuery({ queryKey: ["archive"], queryFn: api.getArchive });
@@ -34,7 +35,9 @@ export function Archive() {
 
 function DayRow({ day }: { day: ArchiveDay }) {
   const [open, setOpen] = useState(false);
-  const emojis = Array.from(new Set(day.items.map((i) => i.category.emoji))).join(" ");
+  const emojis = Array.from(
+    new Set([...(day.banner ? [day.banner.emoji] : []), ...day.items.map((i) => i.category.emoji)]),
+  ).join(" ");
 
   return (
     <li className="overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-sm">
@@ -50,13 +53,14 @@ function DayRow({ day }: { day: ArchiveDay }) {
 
       {open && (
         <div className="flex flex-col gap-6 border-t border-brand-50 p-5">
+          {day.banner && <QuoteBanner banner={day.banner} />}
           {day.items.map((item) => (
             <div key={item.id} className="flex flex-col items-center gap-3">
               <p className="self-start text-sm font-bold text-stone-500">
                 {item.category.emoji} {item.category.name}
                 {item.kind === "bonus" && " · زيادة 🎁"}
               </p>
-              <CardContent body={item.body} url={item.url} meta={item.meta} />
+              <CardContent body={item.body} url={item.url} meta={item.meta} imagePath={item.image_path} />
               <CommentBox revealId={item.id} categoryName={item.category.name} initial={item.comments} />
             </div>
           ))}

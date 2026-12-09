@@ -34,7 +34,9 @@ export function RevealableCard({ card }: { card: Card }) {
     queryClient.invalidateQueries({ queryKey: ["archive"] });
   };
 
-  const content = opened ? <CardContent body={opened.body} url={opened.url} meta={opened.meta} /> : null;
+  const content = opened ? (
+    <CardContent body={opened.body} url={opened.url} meta={opened.meta} imagePath={opened.image_path} />
+  ) : null;
 
   if (done && opened) {
     return (
