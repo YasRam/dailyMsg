@@ -13,12 +13,23 @@ registerSW({
   onRegisteredSW(_url, registration) {
     if (!registration) return;
     const check = () => registration.update().catch(() => undefined);
+    check();
     setInterval(check, 30 * 60 * 1000);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") check();
     });
   },
 });
+
+// When a new service worker takes over, reload once so the new version shows now.
+if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloaded) return;
+    reloaded = true;
+    location.reload();
+  });
+}
 
 // The sender page installs as its own app that opens on /sender.
 if (location.pathname.startsWith("/sender")) {
