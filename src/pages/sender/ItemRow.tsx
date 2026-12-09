@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorText, type Item } from "../../lib/api";
@@ -10,7 +10,18 @@ import { PreviewModal } from "../../components/PreviewModal";
 import { CommentBody } from "../../components/CommentBody";
 import type { Category } from "../../lib/api";
 
-export function ItemRow({ item, meta, category }: { item: Item; meta: string; category: Category }) {
+export function ItemRow({
+  item,
+  meta,
+  category,
+  handle,
+}: {
+  item: Item;
+  meta: string;
+  category: Category;
+  /** drag handle (queue only) */
+  handle?: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(item.body ?? "");
@@ -154,6 +165,7 @@ export function ItemRow({ item, meta, category }: { item: Item; meta: string; ca
   return (
     <li className="rounded-2xl border border-stone-100 bg-white p-4 shadow-sm">
       <div className="flex gap-3">
+        {handle}
         {thumb && <img src={thumb} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" />}
         <div className="min-w-0 flex-1">
           {title && <p className="truncate text-sm font-bold">{title}</p>}

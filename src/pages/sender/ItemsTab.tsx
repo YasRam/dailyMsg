@@ -5,6 +5,7 @@ import { api, errorText, notify, type Category, type Item } from "../../lib/api"
 import { FullScreenSpinner } from "../../components/Layout";
 import { AddItemsForm } from "./AddItemsForm";
 import { ItemRow, itemMeta } from "./ItemRow";
+import { SortableQueue } from "./SortableQueue";
 
 function group(items: Item[]) {
   const waiting: Item[] = [];
@@ -19,6 +20,7 @@ function group(items: Item[]) {
     else queue.push(i);
   }
   scheduled.sort((a, b) => a.scheduled_for!.localeCompare(b.scheduled_for!));
+  queue.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.id - b.id);
   sent.sort((a, b) => b.reveal!.opened_at!.localeCompare(a.reveal!.opened_at!));
   return { waiting, scheduled, queue, sent };
 }
@@ -76,9 +78,16 @@ export function ItemsTab() {
       <Section title="متجدولة بتاريخ" items={groups.scheduled}>
         {groups.scheduled.map((i) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.scheduled(i)} />)}
       </Section>
-      <Section title={selected.delivery === "banner" ? "الجمل (بتتبدل كل يوم)" : "الطابور"} items={groups.queue}>
-        {groups.queue.map((i, idx) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.queue(i, idx)} />)}
-      </Section>
+      {groups.queue.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h3 className="font-bold text-stone-600">
+            {selected.delivery === "banner" ? "الجمل (بتتبدل كل يوم)" : "الطابور"}{" "}
+            <span className="text-stone-400">({groups.queue.length})</span>
+          </h3>
+          {groups.queue.length > 1 && <p className="-mt-2 text-xs text-stone-400">امسك ⠿ واسحب عشان تغيّر الترتيب</p>}
+          <SortableQueue items={groups.queue} category={selected} />
+        </section>
+      )}
       <Section title={selected.delivery === "notification" ? "اتبعتت" : "اتفتحت"} items={groups.sent}>
         {groups.sent.map((i) => <ItemRow key={i.id} item={i} category={selected} meta={itemMeta.sent(i)} />)}
       </Section>

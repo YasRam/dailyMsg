@@ -97,6 +97,7 @@ export interface Item {
   url: string | null;
   meta: ItemMeta;
   image_path: string | null;
+  position: number | null;
   scheduled_for: string | null;
   is_fallback: boolean;
   created_at: string;
@@ -186,6 +187,8 @@ export const api = {
     }),
   deleteItem: (id: number) => rpc<void>("delete_item", { p_id: id }),
   relockItem: (id: number) => rpc<void>("relock_item", { p_item_id: id }),
+  reorderItems: (categoryId: number, ids: number[]) =>
+    rpc<void>("reorder_items", { p_category_id: categoryId, p_ids: ids }),
   grantBonus: (categoryId: number) => rpc<{ unused_bonus: number }>("grant_bonus", { p_category_id: categoryId }),
   listEvents: () => rpc<{ upcoming: EventOccurrence[]; all: EventRow[] }>("list_events"),
   saveEvent: (e: { id?: number; title: string; emoji: string; event_date: string; yearly: boolean }) =>
