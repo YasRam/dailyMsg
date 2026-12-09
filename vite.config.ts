@@ -13,7 +13,7 @@ export default defineConfig({
       srcDir: "src",
       filename: "sw.ts",
       registerType: "autoUpdate",
-      injectRegister: "auto",
+      injectRegister: null, // registered manually in main.tsx (update checks)
       manifest: {
         name: "لسارة 💌",
         short_name: "لسارة",
