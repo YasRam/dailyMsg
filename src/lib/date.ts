@@ -47,6 +47,7 @@ export function daysLeftText(days: number): string {
   if (days === 0) return "النهارده! 🎉";
   if (days === 1) return "بكرة";
   if (days === 2) return "بعد بكرة";
-  if (days <= 10) return `فاضل ${days} أيام`;
-  return `فاضل ${days} يوم`;
+  const n = days.toLocaleString("ar-EG");
+  if (days <= 10) return `فاضل ${n} أيام`;
+  return `فاضل ${n} يوم`;
 }

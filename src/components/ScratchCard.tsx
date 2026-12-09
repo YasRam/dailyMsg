@@ -32,7 +32,7 @@ export function ScratchCard({
 
   const ctx = () => canvasRef.current?.getContext("2d", { willReadFrequently: true }) ?? null;
 
-  // paint the foil layer
+  // paint the foil: a sealed envelope with a wax seal
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -46,27 +46,94 @@ export function ScratchCard({
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.globalCompositeOperation = "source-over";
 
-    const gradient = c.createLinearGradient(0, 0, width, height);
-    gradient.addColorStop(0, "#fb7185");
-    gradient.addColorStop(0.5, "#e11d48");
-    gradient.addColorStop(1, "#9f1239");
-    c.fillStyle = gradient;
+    // envelope paper: deep rose to rose-gold
+    const g = c.createLinearGradient(0, 0, width, height);
+    g.addColorStop(0, "#6e1534");
+    g.addColorStop(0.55, "#a8385c");
+    g.addColorStop(1, "#d77f97");
+    c.fillStyle = g;
     c.fillRect(0, 0, width, height);
 
-    // sparkles
-    c.fillStyle = "rgba(255,255,255,0.35)";
-    for (let i = 0; i < 70; i++) {
-      const r = Math.random() * 2 + 0.5;
+    // fine engraved diagonal lines
+    c.strokeStyle = "rgba(255, 228, 200, 0.07)";
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let x = -height; x < width; x += 9) {
+      c.moveTo(x, 0);
+      c.lineTo(x + height, height);
+    }
+    c.stroke();
+
+    // envelope flap
+    c.strokeStyle = "rgba(240, 212, 155, 0.35)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(14, 14);
+    c.lineTo(width / 2, height * 0.5);
+    c.lineTo(width - 14, 14);
+    c.stroke();
+
+    // gold frame
+    c.strokeStyle = "rgba(240, 212, 155, 0.6)";
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.roundRect(10, 10, width - 20, height - 20, 22);
+    c.stroke();
+
+    // a few gold sparkles
+    c.fillStyle = "rgba(245, 226, 184, 0.55)";
+    for (let i = 0; i < 26; i++) {
       c.beginPath();
-      c.arc(Math.random() * width, Math.random() * height, r, 0, Math.PI * 2);
+      c.arc(Math.random() * width, Math.random() * height, Math.random() * 1.6 + 0.4, 0, Math.PI * 2);
       c.fill();
     }
 
-    c.fillStyle = "#fff";
+    // wax seal
+    const cx = width / 2;
+    const cy = height * 0.5;
+    const r = Math.min(46, height * 0.17);
+    const wax = c.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.15, cx, cy, r * 1.1);
+    wax.addColorStop(0, "#e06a8f");
+    wax.addColorStop(0.6, "#a5294f");
+    wax.addColorStop(1, "#5e0f2b");
+    c.fillStyle = wax;
+    c.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 18) {
+      const wobble = r + Math.sin(a * 5) * 2.2 + Math.cos(a * 3) * 1.6; // drippy edge
+      const x = cx + Math.cos(a) * wobble;
+      const y = cy + Math.sin(a) * wobble;
+      if (a === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.closePath();
+    c.shadowColor = "rgba(30, 5, 18, 0.45)";
+    c.shadowBlur = 14;
+    c.shadowOffsetY = 4;
+    c.fill();
+    c.shadowColor = "transparent";
+
+    c.strokeStyle = "rgba(255, 214, 180, 0.35)";
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+    c.stroke();
+
+    // embossed heart
+    const s = r * 0.42;
+    const hy = cy + s * 0.12;
+    c.fillStyle = "#f0d49b";
+    c.beginPath();
+    c.moveTo(cx, hy + s * 0.55);
+    c.bezierCurveTo(cx - s * 1.25, hy - s * 0.25, cx - s * 0.6, hy - s * 1.15, cx, hy - s * 0.45);
+    c.bezierCurveTo(cx + s * 0.6, hy - s * 1.15, cx + s * 1.25, hy - s * 0.25, cx, hy + s * 0.55);
+    c.fill();
+
+    // label
+    c.fillStyle = "#fde7ee";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = "700 24px Cairo, sans-serif";
-    c.fillText(label, width / 2, height / 2);
+    c.font = '700 24px "Aref Ruqaa", "Amiri", serif';
+    c.fillText(label, cx, Math.min(height - 28, cy + r + 30));
   }, [label]);
 
   useLayoutEffect(() => {
@@ -147,7 +214,7 @@ export function ScratchCard({
   };
 
   return (
-    <div ref={wrapRef} className="relative select-none overflow-hidden rounded-3xl">
+    <div ref={wrapRef} className="relative select-none overflow-hidden rounded-[28px]">
       {children}
       <canvas
         ref={canvasRef}

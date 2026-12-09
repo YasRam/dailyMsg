@@ -1,21 +1,107 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+   «جواب حب بالليل» — night-plum sky, letter paper, rose & candle gold.
+   Display: Aref Ruqaa (love-letter calligraphy). Text: Amiri (naskh).
+   ------------------------------------------------------------------ */
 @theme {
-  --font-sans: "Cairo", ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #fff1f2;
-  --color-brand-100: #ffe4e6;
-  --color-brand-200: #fecdd3;
-  --color-brand-500: #f43f5e;
-  --color-brand-600: #e11d48;
-  --color-brand-700: #be123c;
+  --font-sans: "Amiri", "Noto Naskh Arabic", serif;
+  --font-display: "Aref Ruqaa", "Amiri", serif;
+
+  --color-night-950: #1a0b16;
+  --color-night-900: #22101d;
+  --color-night-800: #2a1424;
+  --color-night-700: #3d1b34;
+  --color-night-600: #55264a;
+
+  --color-petal-50: #fff1f5;
+  --color-petal-100: #fde7ee;
+  --color-petal-200: #f2b5c4;
+  --color-petal-300: #e98fa6;
+
+  --color-gold-200: #f5e2b8;
+  --color-gold-300: #f0d49b;
+  --color-gold-400: #e8c27a;
+  --color-gold-500: #c99a45;
+
+  --color-paper: #fff4ec;
+  --color-ink: #3b1830;
+
+  --color-brand-50: #fdf0f4;
+  --color-brand-100: #f9dbe5;
+  --color-brand-200: #f2b5c4;
+  --color-brand-500: #d65f86;
+  --color-brand-600: #c2456e;
+  --color-brand-700: #9e3458;
+
+  --animate-ink-in: ink-in 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-unfold: unfold 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-twinkle: twinkle 4s ease-in-out infinite;
+  --animate-heartbeat: heartbeat 1.6s ease-in-out infinite;
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-glow: glow 2.8s ease-in-out infinite;
+
+  /* written right-to-left, like ink */
+  @keyframes ink-in {
+    from { clip-path: inset(0 0 0 100%); opacity: 0.3; }
+    to { clip-path: inset(0 0 0 0); opacity: 1; }
+  }
+  /* a letter being unfolded */
+  @keyframes unfold {
+    0% { transform: perspective(900px) rotateX(16deg) scale(0.95); opacity: 0.35; filter: blur(3px); }
+    60% { transform: perspective(900px) rotateX(-2deg) scale(1.01); opacity: 1; filter: blur(0); }
+    100% { transform: none; opacity: 1; filter: none; }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.12; }
+    50% { opacity: 0.85; }
+  }
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    14% { transform: scale(1.2); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.12); }
+    70% { transform: scale(1); }
+  }
+  @keyframes rise {
+    from { transform: translateY(10px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.35) rotate(-6deg); }
+    100% { transform: scale(1); }
+  }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(232 194 122 / 0); }
+    50% { box-shadow: 0 0 28px 2px rgb(232 194 122 / 0.35); }
+  }
 }
 
 html,
 body {
-  @apply bg-[#fff7f5] text-stone-800 antialiased;
+  background: #fdf6f8;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
 
 #root {
   min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-400);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

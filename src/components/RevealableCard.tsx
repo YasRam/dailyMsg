@@ -8,10 +8,20 @@ import { MessageCard } from "./MessageCard";
 import { CardContent } from "./CardContent";
 import { CommentBox } from "./CommentBox";
 
+const heart = confetti.shapeFromText({ text: "❤️", scalar: 2 });
+const pinkHeart = confetti.shapeFromText({ text: "💗", scalar: 2 });
+
+function heartsBurst() {
+  const base = { origin: { y: 0.55 }, disableForReducedMotion: true, ticks: 220, gravity: 0.7 };
+  confetti({ ...base, particleCount: 26, spread: 80, startVelocity: 32, shapes: [heart, pinkHeart], scalar: 2 });
+  confetti({ ...base, particleCount: 40, spread: 110, startVelocity: 26, shapes: ["circle"], scalar: 0.7, colors: ["#f0d49b", "#f5e2b8", "#fde7ee"] });
+}
+
 export function RevealableCard({ card }: { card: Card }) {
   const queryClient = useQueryClient();
   const [opened, setOpened] = useState<Card | null>(card.opened_at ? card : null);
   const [done, setDone] = useState(Boolean(card.opened_at));
+  const [justOpened, setJustOpened] = useState(false);
   const opening = useRef(false);
 
   // First stroke: mark opened and fetch the content (never sent before → no peeking).
@@ -29,8 +39,9 @@ export function RevealableCard({ card }: { card: Card }) {
   };
 
   const handleComplete = () => {
+    setJustOpened(true);
     setDone(true);
-    confetti({ particleCount: 120, spread: 75, origin: { y: 0.6 }, colors: ["#e11d48", "#fb7185", "#fecdd3", "#fbbf24"] });
+    heartsBurst();
     queryClient.invalidateQueries({ queryKey: ["archive"] });
   };
 
@@ -42,6 +53,7 @@ export function RevealableCard({ card }: { card: Card }) {
     return (
       <MessageCard
         emoji={card.category.emoji}
+        unfold={justOpened}
         footer={<CommentBox revealId={card.id} categoryName={card.category.name} initial={opened.comments} />}
       >
         {content}
@@ -53,7 +65,7 @@ export function RevealableCard({ card }: { card: Card }) {
     <ScratchCard
       onScratchStart={handleStart}
       onComplete={handleComplete}
-      label={`${card.kind === "bonus" ? "زيادة 🎁 " : ""}اخربشي هنا ✨`}
+      label={card.kind === "bonus" ? "زيادة… اخربشي 🎁" : "اخربشي هنا"}
     >
       <MessageCard emoji={card.category.emoji} loading={!opened}>
         {content}

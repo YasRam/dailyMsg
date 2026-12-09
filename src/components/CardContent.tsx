@@ -29,16 +29,16 @@ export function CardContent({ body, url, meta, imagePath }: CardContentProps) {
           <LiteYouTubeEmbed id={videoId} title={title || "YouTube"} poster="hqdefault" noCookie />
         </div>
       )}
-      {videoId && meta?.title && <p className="text-sm font-semibold text-stone-500">{meta.title}</p>}
+      {videoId && meta?.title && <p className="text-sm text-ink/60">{meta.title}</p>}
       {body && (
-        <p className="whitespace-pre-wrap text-center text-xl leading-relaxed font-semibold text-stone-800">{body}</p>
+        <p className="max-w-[34ch] whitespace-pre-wrap text-center text-2xl leading-[1.9] text-ink">{body}</p>
       )}
       {url && !videoId && (
         <a
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="rounded-full bg-brand-50 px-5 py-2 text-sm font-bold text-brand-700 hover:bg-brand-100"
+          className="rounded-full bg-petal-100 px-5 py-2 text-sm font-bold text-brand-700 hover:bg-petal-200"
         >
           افتحي اللينك ↗
         </a>

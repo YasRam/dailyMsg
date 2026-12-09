@@ -25,7 +25,7 @@ export function EventsTab() {
 
   return (
     <>
-      <Countdown events={upcoming} />
+      <Countdown events={upcoming} tone="light" />
       <EventForm />
       <p className="text-xs text-stone-500">
         🔔 هيوصلكم انتو الاتنين إشعار قبل كل مناسبة بـ ١٠ أيام، ويوم المناسبة نفسها الساعة ١٠ الصبح.
