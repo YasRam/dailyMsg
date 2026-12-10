@@ -6,6 +6,7 @@ import { FullScreenSpinner } from "../../components/Layout";
 import { AddItemsForm } from "./AddItemsForm";
 import { ItemRow, itemMeta } from "./ItemRow";
 import { SortableQueue } from "./SortableQueue";
+import { clearSharedParams, readSharedText } from "../../lib/share";
 
 function group(items: Item[]) {
   const waiting: Item[] = [];
@@ -29,6 +30,12 @@ export function ItemsTab() {
   const categories = useQuery({ queryKey: ["categories"], queryFn: api.listCategories });
   const items = useQuery({ queryKey: ["items"], queryFn: api.listItems });
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // a link shared from YouTube/Facebook → waits here until it's added to a category
+  const [shared, setShared] = useState(() => readSharedText(location.search));
+  const doneSharing = () => {
+    setShared(null);
+    clearSharedParams();
+  };
 
   const active = (categories.data ?? []).filter((c) => c.is_active);
   const selected = active.find((c) => c.id === selectedId) ?? active[0];
@@ -46,6 +53,19 @@ export function ItemsTab() {
 
   return (
     <>
+      {shared && (
+        <div className="flex items-start gap-3 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 p-4 text-sm">
+          <span className="text-2xl">🔗</span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-brand-800">جالك من الشير — اختار القسم اللي تحطه فيه</p>
+            <p dir="auto" className="truncate text-xs text-stone-500">{shared}</p>
+          </div>
+          <button type="button" onClick={doneSharing} className="text-xs text-stone-400 hover:text-stone-700">
+            إلغاء
+          </button>
+        </div>
+      )}
+
       {/* category chips with "nothing ready" warning */}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {active.map((c) => {
@@ -69,7 +89,12 @@ export function ItemsTab() {
       </div>
 
       <Stats category={selected} />
-      <AddItemsForm key={selected.id} category={selected} />
+      <AddItemsForm
+        key={`${selected.id}-${shared ?? ""}`}
+        category={selected}
+        initialText={shared ?? undefined}
+        onAdded={shared ? doneSharing : undefined}
+      />
       {selected.delivery === "scratch" && <BonusCard category={selected} />}
 
       <Section title="مستنية تتخربش" items={groups.waiting}>

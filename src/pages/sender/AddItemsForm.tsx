@@ -36,11 +36,20 @@ function buildDrafts(texts: ReturnType<typeof parseBulk>, files: File[], preview
   }));
 }
 
-export function AddItemsForm({ category }: { category: Category }) {
+export function AddItemsForm({
+  category,
+  initialText,
+  onAdded,
+}: {
+  category: Category;
+  /** text shared into the app (Android share sheet) */
+  initialText?: string;
+  onAdded?: () => void;
+}) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>("single");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [startDate, setStartDate] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
@@ -127,6 +136,7 @@ export function AddItemsForm({ category }: { category: Category }) {
     onSuccess: (count) => {
       toast.success(count === 1 ? "اتضافت 💌" : `اتضاف ${count} 💌`);
       reset();
+      onAdded?.();
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },

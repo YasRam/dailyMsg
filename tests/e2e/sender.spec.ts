@@ -204,4 +204,19 @@ test.describe("sender page", () => {
       .poll(() => state.calls.filter((c) => c.fn === "save_event").map((c) => [c.args.p_id, c.args.p_event_date]))
       .toEqual([[3, "2027-03-06"]]);
   });
+
+  test("a link shared from YouTube opens the add form with it, in the chosen category", async ({ page }) => {
+    const state = senderState();
+    await mockBackend(page, state);
+    await page.goto("/sender?title=Song&text=" + encodeURIComponent("https://youtu.be/dQw4w9WgXcQ"));
+
+    await expect(page.getByText("جالك من الشير — اختار القسم اللي تحطه فيه")).toBeVisible();
+    await page.getByRole("button", { name: /أغنية/ }).first().click();
+    await expect(page.getByPlaceholder(/اكتب الرسالة/)).toHaveValue("https://youtu.be/dQw4w9WgXcQ");
+    await page.getByRole("button", { name: "ضيف", exact: true }).click();
+
+    await expect.poll(() => state.calls.filter((c) => c.fn === "add_items").map((c) => c.args.p_category_id)).toEqual([2]);
+    await expect(page.getByText("جالك من الشير")).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe("");
+  });
 });
