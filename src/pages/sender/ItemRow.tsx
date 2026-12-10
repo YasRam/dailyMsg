@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, errorText, type Item } from "../../lib/api";
-import { formatDateTime, formatDay } from "../../lib/date";
+import { api, errorText, notify, type Item } from "../../lib/api";
+import { cairoDate, formatDateTime, formatDay } from "../../lib/date";
 import { fetchYouTubeMeta, getYouTubeId } from "../../lib/youtube";
 import { deleteImage, mediaUrl, uploadImage } from "../../lib/media";
 import { ConfirmButton } from "../../components/ConfirmButton";
@@ -73,6 +73,18 @@ export function ItemRow({
     },
     onSuccess: () => {
       toast.success("اتمسحت");
+      refresh();
+    },
+    onError: (error) => toast.error(errorText(error)),
+  });
+
+  const shownToday = !!item.reveal && item.reveal.reveal_date === cairoDate();
+  const canShowNow = !item.is_fallback && !item.reveal?.opened_at && !shownToday && category.delivery !== "banner";
+  const showNow = useMutation({
+    mutationFn: () => api.showNow(item.id),
+    onSuccess: (r) => {
+      notify("shown_now", { reveal_id: r.reveal_id, delivery: r.delivery });
+      toast.success(r.delivery === "notification" ? "اتبعتتلها دلوقتي 🔔" : "ظهرتلها دلوقتي 💌");
       refresh();
     },
     onError: (error) => toast.error(errorText(error)),
@@ -184,6 +196,15 @@ export function ItemRow({
           <button type="button" onClick={() => setPreviewing(true)} className="hover:text-stone-700">
             👀 معاينة
           </button>
+          {canShowNow && (
+            <ConfirmButton
+              onConfirm={() => showNow.mutate()}
+              confirmText="تظهرلها دلوقتي؟"
+              className="hover:text-brand-700"
+            >
+              ⚡ اعرضها دلوقتي
+            </ConfirmButton>
+          )}
           {item.reveal?.opened_at && category.delivery === "scratch" && (
             <ConfirmButton
               onConfirm={() => relock.mutate()}

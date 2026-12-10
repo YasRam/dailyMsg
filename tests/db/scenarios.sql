@@ -2,6 +2,9 @@
 \set ON_ERROR_STOP 1
 
 \o /dev/null
+-- pin the clock after the default release times (cards 12:00, sentences 10:00)
+set app.now_time = '13:00';
+
 -- helpers -------------------------------------------------------------
 create or replace function pg_temp.reset() returns void language sql as $$
   truncate public.comments, public.bonus_grants, public.reveals, public.items,
@@ -129,6 +132,9 @@ end $$;
 do $$ begin
   set local role service_role;
   assert jsonb_array_length(public.take_morning_notifications()) = 1, 'one sentence sent';
+end $$;
+do $$ begin   -- next cron run = a new transaction
+  set local role service_role;
   assert jsonb_array_length(public.take_morning_notifications()) = 0, 'not sent twice';
 end $$;
 do $$ declare t jsonb; begin
@@ -164,6 +170,76 @@ do $$ declare today date := (now() at time zone 'Africa/Cairo')::date; begin
   set local role service_role;
   assert jsonb_array_length(public.due_event_reminders()) = 2, 'reminders at 10 days and on the day';
 end $$;
+
+
+-- 12. release times: nothing new before the category's time; yesterday stays visible
+select pg_temp.reset();
+set app.now_time = '13:00';
+do $$ begin
+  set local role anon;
+  perform public.add_items(1, '[{"body":"امبارح"},{"body":"النهارده"}]');
+  perform public.open_reveal((pg_temp.cards(1) -> 0 ->> 'id')::bigint);
+end $$;
+select pg_temp.next_day();
+set app.now_time = '11:00';
+do $$ declare t jsonb; begin
+  set local role anon;
+  t := public.get_today();
+  assert jsonb_array_length(t -> 'cards') = 0, 'no card before 12:00: ' || (t -> 'cards');
+  assert t -> 'previous' -> 0 ->> 'body' = 'امبارح', 'yesterday still visible: ' || (t -> 'previous');
+end $$;
+do $$ begin
+  set local role service_role;
+  assert public.release_due_cards() = 0, 'nothing due at 11:00';
+end $$;
+set app.now_time = '12:00';
+do $$ begin
+  set local role service_role;
+  assert public.release_due_cards() = 1, 'released at 12:00';
+  assert public.release_due_cards() = 0, 'released only once';
+end $$;
+do $$ declare t jsonb; begin
+  set local role anon;
+  t := public.get_today();
+  assert jsonb_array_length(t -> 'cards') = 1 and jsonb_array_length(t -> 'previous') = 0, 'today replaces yesterday';
+end $$;
+
+-- 13. a category's own time
+select pg_temp.reset();
+update public.categories set release_time = '21:00' where id = 2;
+set app.now_time = '13:00';
+do $$ begin
+  set local role anon;
+  perform public.add_items(2, '[{"url":"https://youtu.be/a"}]');
+  assert jsonb_array_length(pg_temp.cards(2)) = 0, 'song waits for 21:00';
+end $$;
+set app.now_time = '21:00';
+do $$ begin
+  set local role anon;
+  assert jsonb_array_length(pg_temp.cards(2)) = 1, 'song at 21:00';
+end $$;
+update public.categories set release_time = '12:00' where id = 2;
+
+-- 14. show_now releases a card immediately (and a sentence as already sent)
+select pg_temp.reset();
+set app.now_time = '08:00';
+do $$ declare r jsonb; begin
+  set local role anon;
+  perform public.add_items(1, '[{"body":"دلوقتي"}]');
+  perform public.add_items(4, '[{"body":"جملة دلوقتي"}]');
+  assert jsonb_array_length(pg_temp.cards(1)) = 0, 'nothing at 08:00';
+  r := public.show_now(1);
+  assert r ->> 'delivery' = 'scratch';
+  assert jsonb_array_length(pg_temp.cards(1)) = 1, 'shown now';
+  r := public.show_now(2);
+  assert r ->> 'delivery' = 'notification';
+  assert public.get_today() -> 'morning' -> 0 ->> 'body' = 'جملة دلوقتي', 'sentence shown in the app';
+end $$;
+do $$ begin
+  set local role service_role;
+  assert public.sent_sentence(2) ->> 'body' = 'جملة دلوقتي';
+end $$;
+set app.now_time = '13:00';
 
 \o
 select 'ALL DB TESTS PASSED' as result;

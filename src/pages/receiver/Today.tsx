@@ -23,7 +23,8 @@ function headline(count: number) {
 
 export function Today() {
   const queryClient = useQueryClient();
-  const today = useQuery({ queryKey: ["today"], queryFn: api.getToday });
+  // re-check every few minutes so a card released at its time shows up while the page is open
+  const today = useQuery({ queryKey: ["today"], queryFn: api.getToday, refetchInterval: 5 * 60_000 });
 
   const claimBonus = useMutation({
     mutationFn: api.claimBonus,
@@ -36,7 +37,7 @@ export function Today() {
     return <p className="text-center text-stone-500">{errorText(today.error)}</p>;
   }
 
-  const { morning = [], cards, bonus_pending, bonus_available, banner, events } = today.data;
+  const { morning = [], cards, previous = [], bonus_pending, bonus_available, banner, events } = today.data;
 
   return (
     <>
@@ -63,6 +64,21 @@ export function Today() {
           <RevealableCard card={card} />
         </section>
       ))}
+
+      {/* before today's cards come out, yesterday's stay with her */}
+      {cards.length === 0 && previous.length > 0 && (
+        <>
+          <p className="text-center text-sm text-stone-400">من امبارح 🤍</p>
+          {previous.map((card) => (
+            <section key={card.id} className="flex flex-col gap-3">
+              <h3 className="font-display text-2xl text-stone-600">
+                {card.category.emoji} {card.category.name}
+              </h3>
+              <RevealableCard card={card} />
+            </section>
+          ))}
+        </>
+      )}
 
       {bonus_pending.map((card) => (
         <section key={card.id} className="flex flex-col gap-3">

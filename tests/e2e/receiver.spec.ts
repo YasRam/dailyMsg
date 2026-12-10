@@ -28,6 +28,20 @@ test.describe("Sara's page", () => {
     await expect(page.getByRole("heading", { name: "عندك النهارده ٣ رسايل مهمة تبيّن حبي ليكي 🤍" })).toBeVisible();
   });
 
+  test("before today's cards come out, yesterday's cards stay on the page", async ({ page }) => {
+    const state = newState({
+      today: emptyToday({
+        previous: [
+          card({ id: 9, category: categories.message, reveal_date: "2026-12-09", opened_at: "2026-12-09T13:00:00Z", body: "رسالة امبارح" }),
+        ],
+      }),
+    });
+    await mockBackend(page, state);
+    await page.goto("/");
+    await expect(page.getByText("من امبارح 🤍")).toBeVisible();
+    await expect(page.getByText("رسالة امبارح")).toBeVisible();
+  });
+
   test("the morning sentence shows open at the top and is still there after a refresh", async ({ page }) => {
     const state = newState({
       today: emptyToday({

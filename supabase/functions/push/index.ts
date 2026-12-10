@@ -1,16 +1,18 @@
 // Edge Function: push
 // ---------------------------------------------------------------
-//  1) pg_cron every hour → { event: "tick" } + header x-cron-secret
-//       - RECEIVER_NOTIFY_HOUR (Cairo): Sara's morning push (text from the
-//         "notification" categories) + important-date reminders to both
-//         (10 days before and on the day)
-//       - SENDER_REMINDER_HOUR (Cairo): remind the sender which categories
-//         have nothing ready for tomorrow
+//  1) pg_cron every 15 min → { event: "tick" } + header x-cron-secret
+//       - morning sentences whose category time has come → pushed to Sara
+//       - scratch cards whose category time has come → "something new" push
+//       - RECEIVER_NOTIFY_HOUR (Cairo, first quarter): important-date reminders
+//         to both (10 days before and on the day)
+//       - SENDER_REMINDER_HOUR (Cairo, first quarter): remind the sender which
+//         categories have nothing ready for tomorrow
 //     Optional { force: "sender" | "receiver" } to test immediately.
 //  2) From the app (no accounts):
 //       - { event: "message_opened", category } → sender
 //       - { event: "comment_added", category, body } → sender
 //       - { event: "bonus_granted", category } → receiver
+//       - { event: "shown_now", reveal_id, delivery } → receiver (sender pressed "اعرضه دلوقتي")
 //
 // Deploy with:  supabase functions deploy push --no-verify-jwt
 // ---------------------------------------------------------------
@@ -71,14 +73,16 @@ const json = (data: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const cairoHour = () =>
-  Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Africa/Cairo",
-      hour: "numeric",
-      hourCycle: "h23",
-    }).format(new Date()),
-  );
+const cairoClock = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Cairo",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  return { hour: get("hour"), minute: get("minute") };
+};
 
 const clip = (text: string, max = 120) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -118,34 +122,35 @@ async function sendTo(role: Role, payload: PushPayload) {
 interface MorningText { emoji: string; name: string; body: string; image_path: string | null }
 interface DueEvent { title: string; emoji: string; days_left: number; years: number | null }
 
-async function morningForSara() {
+const sentencePush = (t: MorningText, i = 0): PushPayload => ({
+  title: `صباح الخير يا ${RECEIVER_NAME} ${t.emoji}`,
+  body: clip(t.body, 240) || "فيه حاجة مستنياكي 💌",
+  url: "/",
+  tag: `morning-${i}`,
+  image: mediaUrl(t.image_path),
+});
+
+const newCardPush: PushPayload = {
+  title: "💌",
+  body: "فيه حاجة جديدة مستنياكي",
+  url: "/",
+  tag: "new-card",
+};
+
+/** Morning sentences whose time has come (each is sent once). */
+async function dueSentences() {
   const { data } = await admin.rpc("take_morning_notifications");
   const texts = (data ?? []) as MorningText[];
-
   const results = [];
-  if (texts.length === 0) {
-    results.push(
-      await sendTo("receiver", {
-        title: `صباح الخير يا ${RECEIVER_NAME} ☀️`,
-        body: "فيه حاجة مستنياكي 💌",
-        url: "/",
-        tag: "morning",
-      }),
-    );
-  } else {
-    for (const [i, t] of texts.entries()) {
-      results.push(
-        await sendTo("receiver", {
-          title: `صباح الخير يا ${RECEIVER_NAME} ${t.emoji}`,
-          body: clip(t.body, 240) || "فيه حاجة مستنياكي 💌",
-          url: "/",
-          tag: `morning-${i}`,
-          image: mediaUrl(t.image_path),
-        }),
-      );
-    }
-  }
+  for (const [i, t] of texts.entries()) results.push(await sendTo("receiver", sentencePush(t, i)));
   return results;
+}
+
+/** Scratch cards whose time has come → one "something new" push. */
+async function dueCards() {
+  const { data } = await admin.rpc("release_due_cards");
+  const released = Number(data ?? 0);
+  return released > 0 ? { released, push: await sendTo("receiver", newCardPush) } : { released };
 }
 
 async function eventReminders() {
@@ -198,15 +203,18 @@ Deno.serve(async (req) => {
     if (req.headers.get("x-cron-secret") !== env("CRON_SECRET")) {
       return json({ error: "unauthorized" }, 401);
     }
-    const hour = cairoHour();
+    const { hour, minute } = cairoClock();
+    const firstQuarter = minute < 15; // the tick runs every 15 minutes
     const force = payload?.force as Role | undefined;
-    const result: Record<string, unknown> = { hour };
+    const result: Record<string, unknown> = { hour, minute };
 
-    if (force === "receiver" || (!force && hour === RECEIVER_NOTIFY_HOUR)) {
-      result.morning = await morningForSara();
+    result.sentences = await dueSentences();
+    result.cards = await dueCards();
+
+    if (force === "receiver" || (!force && hour === RECEIVER_NOTIFY_HOUR && firstQuarter)) {
       result.events = await eventReminders();
     }
-    if (force === "sender" || (!force && hour === SENDER_REMINDER_HOUR)) {
+    if (force === "sender" || (!force && hour === SENDER_REMINDER_HOUR && firstQuarter)) {
       result.sender = await eveningForSender();
     }
     return json(result);
@@ -245,6 +253,16 @@ Deno.serve(async (req) => {
         tag: "bonus",
       }),
     );
+  }
+
+  if (event === "shown_now") {
+    const revealId = Number(payload?.reveal_id);
+    if (payload?.delivery === "notification" && revealId) {
+      const { data } = await admin.rpc("sent_sentence", { p_reveal_id: revealId });
+      if (data) return json(await sendTo("receiver", sentencePush(data as MorningText)));
+      return json({ error: "not_found" }, 404);
+    }
+    return json(await sendTo("receiver", newCardPush));
   }
 
   return json({ error: "bad_request" }, 400);

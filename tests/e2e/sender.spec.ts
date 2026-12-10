@@ -3,6 +3,7 @@ import { test, expect, mockBackend, newState, scratchAll, type MockState, type J
 const cat = (over: Json) => ({
   fallback_text: null,
   card_title: null,
+  release_time: "12:00",
   sort_order: 10,
   is_active: true,
   ready_tomorrow: 1,
@@ -32,7 +33,7 @@ function senderState(items: Json[] = []): MockState {
       list_categories: () => [
         cat({ id: 1, name: "رسالة", emoji: "💌", delivery: "scratch" }),
         cat({ id: 2, name: "أغنية", emoji: "🎵", delivery: "scratch", sort_order: 20 }),
-        cat({ id: 4, name: "جملة الصبح", emoji: "🔔", delivery: "notification", sort_order: 40 }),
+        cat({ id: 4, name: "جملة الصبح", emoji: "🔔", delivery: "notification", sort_order: 40, release_time: "10:00" }),
       ],
       list_items: () => items,
       list_events: () => ({ upcoming: [], all: [] }),
@@ -145,5 +146,43 @@ test.describe("sender page", () => {
     await opened.getByRole("button", { name: "↩️ تتخربش تاني" }).click();
     await opened.getByRole("button", { name: "ترجع مقفولة؟" }).click();
     await expect.poll(() => state.calls.find((c) => c.fn === "relock_item")?.args.p_item_id).toBe(41);
+  });
+
+  test("a queued card can be shown right away, and Sara gets a push", async ({ page }) => {
+    const state = senderState([item({ id: 7, body: "مستنياكي" })]);
+    state.handlers.show_now = () => ({ reveal_id: 55, delivery: "scratch", category: "رسالة" });
+    const pushes: Json[] = [];
+    await mockBackend(page, state);
+    await page.route("**/functions/v1/push", async (route) => {
+      pushes.push(route.request().postDataJSON() as Json);
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    await page.goto("/sender");
+
+    await page.getByRole("button", { name: "⚡ اعرضها دلوقتي" }).click();
+    await page.getByRole("button", { name: "تظهرلها دلوقتي؟" }).click();
+
+    await expect.poll(() => state.calls.filter((c) => c.fn === "show_now").map((c) => c.args.p_item_id)).toEqual([7]);
+    await expect.poll(() => pushes).toContainEqual(expect.objectContaining({ event: "shown_now", reveal_id: 55 }));
+  });
+
+  test("each category has its own time (default noon) and it is saved", async ({ page }) => {
+    const state = senderState();
+    state.handlers.save_category = () => 1;
+    await mockBackend(page, state);
+    await page.goto("/sender");
+    await page.getByRole("button", { name: "الأقسام 🗂️" }).or(page.getByRole("tab", { name: "الأقسام 🗂️" })).click();
+
+    await expect(page.getByText("⏰ 12 الظهر").first()).toBeVisible();
+    await expect(page.getByText("⏰ 10 الصبح")).toBeVisible();
+
+    await page.getByRole("button", { name: "تعديل" }).first().click();
+    const form = page.locator("form", { has: page.getByRole("heading", { name: "تعديل القسم" }) });
+    await form.getByLabel("وقت الظهور").fill("21:30");
+    await form.getByRole("button", { name: "حفظ" }).click();
+
+    await expect
+      .poll(() => state.calls.filter((c) => c.fn === "save_category").map((c) => c.args.p_release_time))
+      .toEqual(["21:30"]);
   });
 });

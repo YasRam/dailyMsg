@@ -46,7 +46,7 @@ function CategoryRow({ category }: { category: Category }) {
         </p>
         <p className="text-xs text-stone-500">
           {DELIVERY[category.delivery].label}
-          {category.delivery !== "banner" && ` · «${cardTitle(category)}»`}
+          {category.delivery !== "banner" && ` · «${cardTitle(category)}» · ⏰ ${timeLabel(category.release_time)}`}
         </p>
         {category.fallback_text && (
           <p className="text-xs text-stone-400">لو فاضي: «{category.fallback_text}»</p>
@@ -67,6 +67,8 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
   const [fallback, setFallback] = useState(category?.fallback_text ?? "");
   const [title, setTitle] = useState(category?.card_title ?? "");
   const [active, setActive] = useState(category?.is_active ?? true);
+  const [time, setTime] = useState(category?.release_time ?? "");
+  const defaultTime = delivery === "notification" ? "10:00" : "12:00";
 
   const save = useMutation({
     mutationFn: () =>
@@ -77,6 +79,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
         delivery,
         fallback_text: fallback.trim() || null,
         card_title: title.trim() || null,
+        release_time: time || category?.release_time || defaultTime,
         is_active: active,
       }),
     onSuccess: () => {
@@ -87,6 +90,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
         setEmoji("");
         setFallback("");
         setTitle("");
+        setTime("");
         setDelivery("scratch");
       }
       onDone?.();
@@ -150,6 +154,23 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
       )}
 
       {delivery !== "banner" && (
+        <label className="flex items-center justify-between gap-3 text-xs text-stone-500">
+          <span>
+            {delivery === "notification" ? "الإشعار يوصلها الساعة كام؟" : "الكارت يظهرلها الساعة كام؟"}
+            <span className="block text-stone-400">قبلها تفضل شايفة كروت امبارح</span>
+          </span>
+          <input
+            type="time"
+            step={900}
+            value={time || category?.release_time || defaultTime}
+            onChange={(e) => setTime(e.target.value)}
+            aria-label="وقت الظهور"
+            className="rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-800 outline-none focus:border-brand-500"
+          />
+        </label>
+      )}
+
+      {delivery !== "banner" && (
         <input
           value={fallback}
           onChange={(e) => setFallback(e.target.value)}
@@ -179,4 +200,12 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
       </div>
     </form>
   );
+}
+
+/** "12:00" → "12 الظهر", "21:30" → "9:30 بالليل" */
+export function timeLabel(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const h12 = h % 12 || 12;
+  const part = h < 5 ? "بالليل" : h < 12 ? "الصبح" : h < 15 ? "الظهر" : h < 18 ? "العصر" : "بالليل";
+  return `${h12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${part}`;
 }

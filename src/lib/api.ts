@@ -64,6 +64,8 @@ export interface TodayState {
   /** today's morning sentences (already delivered as a notification) */
   morning: Card[];
   cards: Card[];
+  /** the last day's opened cards, shown until today's cards are released */
+  previous?: Card[];
   bonus_pending: Card[];
   bonus_available: { category_id: number; name: string; emoji: string; count: number }[];
   banner: Banner | null;
@@ -84,6 +86,8 @@ export interface ArchiveDay {
 
 export interface Category extends CategoryRef {
   fallback_text: string | null;
+  /** "HH:MM" Cairo time the category's card appears */
+  release_time: string;
   sort_order: number;
   is_active: boolean;
   ready_tomorrow: number;
@@ -157,6 +161,7 @@ export const api = {
     delivery: Delivery;
     fallback_text: string | null;
     card_title: string | null;
+    release_time: string;
     is_active: boolean;
   }) =>
     rpc<number>("save_category", {
@@ -167,6 +172,7 @@ export const api = {
       p_fallback_text: c.fallback_text,
       p_is_active: c.is_active,
       p_card_title: c.card_title,
+      p_release_time: c.release_time,
     }),
   listItems: () => rpc<Item[]>("list_items"),
   addItems: (categoryId: number, items: NewItem[]) =>
@@ -189,6 +195,8 @@ export const api = {
     }),
   deleteItem: (id: number) => rpc<void>("delete_item", { p_id: id }),
   relockItem: (id: number) => rpc<void>("relock_item", { p_item_id: id }),
+  showNow: (id: number) =>
+    rpc<{ reveal_id: number; delivery: Delivery; category: string }>("show_now", { p_item_id: id }),
   reorderItems: (categoryId: number, ids: number[]) =>
     rpc<void>("reorder_items", { p_category_id: categoryId, p_ids: ids }),
   grantBonus: (categoryId: number) => rpc<{ unused_bonus: number }>("grant_bonus", { p_category_id: categoryId }),
@@ -204,7 +212,7 @@ export const api = {
   deleteEvent: (id: number) => rpc<void>("delete_event", { p_id: id }),
 };
 
-type PushEvent = "message_opened" | "comment_added" | "bonus_granted";
+type PushEvent = "message_opened" | "comment_added" | "bonus_granted" | "shown_now";
 
 /** Fire-and-forget push to the other person. */
 export function notify(event: PushEvent, extra?: Record<string, unknown>) {
