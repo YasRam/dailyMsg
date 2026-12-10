@@ -113,3 +113,21 @@ src/
 - **نص صباح الخير الافتراضي:** في `create_fallback_message()` جوه الـ init migration.
 - **مواعيد الإشعارات:** من `SENDER_REMINDER_HOUR` و`RECEIVER_NOTIFY_HOUR` بتوقيت القاهرة. الـ cron بيشتغل كل ساعة، فتغيير التوقيت الصيفي مش بيأثر.
 - **نسبة الخربشة اللي بعدها الكارت يتفتح:** `threshold` في `ScratchCard`، والافتراضي 30%.
+
+---
+
+## التيستات
+
+| الأمر | بيختبر إيه |
+|---|---|
+| `npm test` | منطق صغير: تقسيم الرسايل/اللينكات، لينكات YouTube، التواريخ (Vitest) |
+| `npm run test:e2e` | الموقع في متصفح حقيقي (موبايل أندرويد + كمبيوتر) مع داتا وهمية: الخربشة باللمس، تشغيل الفيديو بعد الخربشة، بوابة الإشعارات، جملة الصبح بعد الريفرش، الكومنتات، ذكرياتنا، الإضافة/التأكيد/المعاينة/المسح/إعادة القفل (Playwright) |
+| `npm run test:db` | منطق الداتابيز على Postgres فاضي: كارت اليوم، الترحيل، الافتراضية، نفس التاريخ، الترتيب، الزيادة، جملة الصبح، الأمان، المواعيد |
+
+- أول مرة: `npx playwright install chromium`
+- `test:db` محتاج `DATABASE_URL` لداتابيز **فاضية** (مش مشروع Supabase الحقيقي — بيمسح الجداول):
+  ```bash
+  docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16
+  DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres npm run test:db
+  ```
+- على GitHub: كل push على `main` بيشغّل التلاتة تلقائي (`.github/workflows/tests.yml`).

@@ -29,6 +29,7 @@ export function ScratchCard({
   const started = useRef(false);
   const finished = useRef(false);
   const [revealed, setRevealed] = useState(false);
+  const [gone, setGone] = useState(false);
 
   const ctx = () => canvasRef.current?.getContext("2d", { willReadFrequently: true }) ?? null;
 
@@ -149,6 +150,7 @@ export function ScratchCard({
     if (finished.current) return;
     finished.current = true;
     setRevealed(true);
+    window.setTimeout(() => setGone(true), 750);
     onComplete?.();
   }, [onComplete]);
 
@@ -159,14 +161,27 @@ export function ScratchCard({
   };
 
   const toPoint = (e: PointerEvent<HTMLCanvasElement>): Point => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const canvas = e.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    // canvas bitmap is in CSS px × dpr (setTransform); scale if the element was stretched
+    const sx = canvas.width / dpr / rect.width;
+    const sy = canvas.height / dpr / rect.height;
+    return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
   };
 
   const scratch = (from: Point, to: Point) => {
     const c = ctx();
     if (!c) return;
     c.globalCompositeOperation = "destination-out";
+    // the eraser must be fully opaque (paint() leaves translucent styles/shadows behind)
+    c.strokeStyle = "#000";
+    c.fillStyle = "#000";
+    c.globalAlpha = 1;
+    c.shadowColor = "transparent";
+    c.shadowBlur = 0;
+    c.shadowOffsetX = 0;
+    c.shadowOffsetY = 0;
     c.lineWidth = brushSize;
     c.lineCap = "round";
     c.lineJoin = "round";
@@ -186,7 +201,7 @@ export function ScratchCard({
     // sample every 8th pixel's alpha channel
     for (let i = 3; i < data.length; i += 32) {
       total++;
-      if (data[i] === 0) cleared++;
+      if (data[i] < 24) cleared++;
     }
     return total ? cleared / total : 0;
   };
@@ -216,6 +231,7 @@ export function ScratchCard({
   return (
     <div ref={wrapRef} className="relative select-none overflow-hidden rounded-[28px]">
       {children}
+      {!gone && (
       <canvas
         ref={canvasRef}
         role="button"
@@ -236,6 +252,7 @@ export function ScratchCard({
           revealed ? "pointer-events-none opacity-0" : "opacity-100"
         }`}
       />
+      )}
     </div>
   );
 }
