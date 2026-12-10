@@ -188,7 +188,7 @@ test.describe("sender page", () => {
 
   test("an important date can be edited", async ({ page }) => {
     const state = senderState();
-    const ev = { id: 3, title: "عيد ميلاد سارة", emoji: "🎂", event_date: "2027-03-05", yearly: true };
+    const ev = { id: 3, title: "عيد ميلاد سارة", emoji: "🎂", event_date: "2027-03-05", yearly: true, remind_days: 10 };
     state.handlers.list_events = () => ({ upcoming: [], all: [ev] });
     state.handlers.save_event = () => 3;
     await mockBackend(page, state);
@@ -198,11 +198,14 @@ test.describe("sender page", () => {
     await page.getByRole("button", { name: "تعديل" }).click();
     const form = page.locator("form", { has: page.getByRole("heading", { name: "تعديل الميعاد" }) });
     await form.locator('input[type="date"]').fill("2027-03-06");
+    await form.getByLabel("يبدأ قبلها بكام يوم").fill("30");
     await form.getByRole("button", { name: "حفظ" }).click();
 
     await expect
-      .poll(() => state.calls.filter((c) => c.fn === "save_event").map((c) => [c.args.p_id, c.args.p_event_date]))
-      .toEqual([[3, "2027-03-06"]]);
+      .poll(() =>
+        state.calls.filter((c) => c.fn === "save_event").map((c) => [c.args.p_id, c.args.p_event_date, c.args.p_remind_days]),
+      )
+      .toEqual([[3, "2027-03-06", 30]]);
   });
 
   test("a link shared from YouTube opens the add form with it, in the chosen category", async ({ page }) => {

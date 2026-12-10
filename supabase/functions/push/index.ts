@@ -122,6 +122,14 @@ async function sendTo(role: Role, payload: PushPayload) {
 interface MorningText { emoji: string; name: string; body: string; image_path: string | null }
 interface DueEvent { title: string; emoji: string; days_left: number; years: number | null }
 
+/** "فاضل يوم واحد" / "فاضل يومين" / "فاضل ٥ أيام" / "فاضل ٣٠ يوم" */
+const daysLeft = (n: number) => {
+  const d = n.toLocaleString("ar-EG");
+  if (n === 1) return "فاضل يوم واحد";
+  if (n === 2) return "فاضل يومين";
+  return n <= 10 ? `فاضل ${d} أيام` : `فاضل ${d} يوم`;
+};
+
 const sentencePush = (t: MorningText, i = 0): PushPayload => ({
   title: `صباح الخير يا ${RECEIVER_NAME} ${t.emoji}`,
   body: clip(t.body, 240) || "فيه حاجة مستنياكي 💌",
@@ -162,7 +170,7 @@ async function eventReminders() {
     const isToday = e.days_left === 0;
     const anniversary = e.years && e.years > 0 ? ` (${e.years} سنة)` : "";
     const payload = (role: Role): PushPayload => ({
-      title: isToday ? `النهارده ${e.title} ${e.emoji}` : `فاضل ١٠ أيام على ${e.title} ${e.emoji}`,
+      title: isToday ? `النهارده ${e.title} ${e.emoji}` : `${daysLeft(e.days_left)} على ${e.title} ${e.emoji}`,
       body: isToday
         ? `يوم حلو${anniversary} — كل سنة وإحنا مع بعض 🤍`
         : role === "sender"

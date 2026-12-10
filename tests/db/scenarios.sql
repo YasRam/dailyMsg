@@ -170,6 +170,16 @@ do $$ declare today date := (now() at time zone 'Africa/Cairo')::date; begin
   set local role service_role;
   assert jsonb_array_length(public.due_event_reminders()) = 2, 'reminders at 10 days and on the day';
 end $$;
+do $$ declare today date := (now() at time zone 'Africa/Cairo')::date; t jsonb; begin
+  set local role anon;
+  perform public.save_event(null, 'بعد ٣٠', '💐', today + 30, false, 30);
+  perform public.save_event(null, 'بعد ٢٠', '🌙', today + 20, false);       -- default 10 → hidden for now
+  t := public.get_today();
+  assert jsonb_array_length(t -> 'events') = 4, 'Sara sees only dates inside their window: ' || (t -> 'events');
+  assert jsonb_array_length(public.list_events() -> 'upcoming') = 5, 'sender sees all';
+  set local role service_role;
+  assert jsonb_array_length(public.due_event_reminders()) = 3, 'reminder 30 days before for the 30-day one';
+end $$;
 
 
 -- 12. release times: nothing new before the category's time; yesterday stays visible

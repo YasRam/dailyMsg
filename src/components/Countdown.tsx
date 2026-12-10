@@ -8,7 +8,7 @@ export function Countdown({ events }: { events: EventOccurrence[]; tone?: "night
 
   const [next, ...rest] = events;
   const isToday = next.days_left === 0;
-  const near = next.days_left <= 10;
+  const near = next.days_left <= Math.min(next.remind_days ?? 10, 10);
 
   return (
     <section

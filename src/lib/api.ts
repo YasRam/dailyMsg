@@ -47,6 +47,7 @@ export interface EventOccurrence {
   emoji: string;
   event_date: string;
   yearly: boolean;
+  remind_days: number;
   next_date: string;
   days_left: number;
   years: number | null;
@@ -58,6 +59,7 @@ export interface EventRow {
   emoji: string;
   event_date: string;
   yearly: boolean;
+  remind_days: number;
 }
 
 export interface TodayState {
@@ -201,13 +203,14 @@ export const api = {
     rpc<void>("reorder_items", { p_category_id: categoryId, p_ids: ids }),
   grantBonus: (categoryId: number) => rpc<{ unused_bonus: number }>("grant_bonus", { p_category_id: categoryId }),
   listEvents: () => rpc<{ upcoming: EventOccurrence[]; all: EventRow[] }>("list_events"),
-  saveEvent: (e: { id?: number; title: string; emoji: string; event_date: string; yearly: boolean }) =>
+  saveEvent: (e: { id?: number; title: string; emoji: string; event_date: string; yearly: boolean; remind_days: number }) =>
     rpc<number>("save_event", {
       p_id: e.id ?? null,
       p_title: e.title,
       p_emoji: e.emoji,
       p_event_date: e.event_date,
       p_yearly: e.yearly,
+      p_remind_days: e.remind_days,
     }),
   deleteEvent: (id: number) => rpc<void>("delete_event", { p_id: id }),
 };

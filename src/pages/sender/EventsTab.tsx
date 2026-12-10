@@ -29,7 +29,7 @@ export function EventsTab() {
       <Countdown events={upcoming} tone="light" />
       <EventForm />
       <p className="text-xs text-stone-500">
-        🔔 هيوصلكم انتو الاتنين إشعار قبل كل مناسبة بـ ١٠ أيام، ويوم المناسبة نفسها الساعة ١٠ الصبح.
+        🔔 العد التنازلي بيظهر لسارة، والإشعار بيوصلكم انتو الاتنين، من قبل كل ميعاد بالمدة اللي تختارها (العادي ١٠ أيام)، وكمان يوم الميعاد نفسه الساعة ١٠ الصبح.
       </p>
       <ul className="flex flex-col gap-3">
         {all.map((e) => {
@@ -47,7 +47,8 @@ export function EventsTab() {
               <div className="flex-1">
                 <p className="font-bold">{e.title}</p>
                 <p className="text-xs text-stone-500">
-                  {formatFullDate(e.event_date)} {e.yearly ? "· كل سنة" : ""}
+                  {formatFullDate(e.event_date)} {e.yearly ? "· كل سنة" : ""} · 🔔 قبلها بـ{" "}
+                  {e.remind_days.toLocaleString("ar-EG")} {e.remind_days <= 10 ? "أيام" : "يوم"}
                 </p>
               </div>
               <span className="text-sm font-bold text-brand-700">{next ? daysLeftText(next.days_left) : "عدّى"}</span>
@@ -75,10 +76,18 @@ function EventForm({ event, onDone }: { event?: EventRow; onDone?: () => void })
   const [emoji, setEmoji] = useState(event?.emoji ?? "");
   const [date, setDate] = useState(event?.event_date ?? "");
   const [yearly, setYearly] = useState(event?.yearly ?? true);
+  const [remindDays, setRemindDays] = useState(event?.remind_days ?? 10);
 
   const save = useMutation({
     mutationFn: () =>
-      api.saveEvent({ id: event?.id, title: title.trim(), emoji: emoji.trim(), event_date: date, yearly }),
+      api.saveEvent({
+        id: event?.id,
+        title: title.trim(),
+        emoji: emoji.trim(),
+        event_date: date,
+        yearly,
+        remind_days: Math.min(365, Math.max(1, remindDays || 10)),
+      }),
     onSuccess: () => {
       toast.success(event ? "اتعدّل ✅" : "اتضاف 📅");
       if (!event) {
@@ -86,6 +95,7 @@ function EventForm({ event, onDone }: { event?: EventRow; onDone?: () => void })
         setEmoji("");
         setDate("");
         setYearly(true);
+        setRemindDays(10);
       }
       queryClient.invalidateQueries({ queryKey: ["events"] });
       onDone?.();
@@ -127,6 +137,19 @@ function EventForm({ event, onDone }: { event?: EventRow; onDone?: () => void })
           onChange={(e) => setDate(e.target.value)}
           className="rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
         />
+        <label className="flex items-center gap-2 text-sm">
+          العد التنازلي يبدأ قبلها بـ
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={remindDays}
+            onChange={(e) => setRemindDays(Number(e.target.value))}
+            aria-label="يبدأ قبلها بكام يوم"
+            className="w-16 rounded-xl border border-stone-200 px-2 py-1 text-center outline-none focus:border-brand-500"
+          />
+          يوم
+        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
           بيتكرر كل سنة
