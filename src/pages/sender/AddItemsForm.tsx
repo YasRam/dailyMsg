@@ -5,6 +5,7 @@ import { api, errorText, type Category, type NewItem } from "../../lib/api";
 import { addDays, parseBulk, parseSingle } from "../../lib/bulk";
 import { cairoDate, formatDay } from "../../lib/date";
 import { deleteImage, uploadImage } from "../../lib/media";
+import { findDuplicates } from "../../lib/duplicates";
 import { fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
 
 type Mode = "single" | "multi";
@@ -69,6 +70,18 @@ export function AddItemsForm({
     }
     return buildDrafts(parseBulk(text), files, previews);
   }, [mode, text, files, previews]);
+
+  // repeats of something already added: a heads-up only, adding still works
+  const categories = useQuery({ queryKey: ["categories"], queryFn: api.listCategories });
+  const duplicates = useMemo(() => findDuplicates(drafts, items.data ?? []), [drafts, items.data]);
+  const where = (it: (typeof duplicates)[number]["item"]) => {
+    const cat = categories.data?.find((c) => c.id === it.category_id);
+    const inCat = cat && cat.id !== category.id ? ` في «${cat.name}»` : "";
+    if (it.reveal?.opened_at) return `اتبعتت قبل كده${inCat} (${formatDay(it.reveal.reveal_date)})`;
+    if (it.reveal) return `ظاهرة عندها دلوقتي${inCat}`;
+    if (it.scheduled_for) return `متجدولة${inCat} يوم ${formatDay(it.scheduled_for)}`;
+    return `موجودة في الطابور${inCat}`;
+  };
 
   const dateFor = (i: number) => (startDate ? (spread ? addDays(startDate, i) : startDate) : null);
 
@@ -287,6 +300,20 @@ export function AddItemsForm({
           {progress ?? (confirming ? "أيوه ضيف" : drafts.length > 1 ? `ضيف ${drafts.length}` : "ضيف")}
         </button>
       </div>
+      {duplicates.length > 0 && (
+        <div role="note" className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="font-bold">⚠️ فيه حاجة متكررة — تقدر تضيفها عادي</p>
+          <ul className="mt-1 flex flex-col gap-0.5">
+            {duplicates.map((d) => (
+              <li key={d.index}>
+                {drafts.length > 1 && `الكارت ${(d.index + 1).toLocaleString("ar-EG")}: `}
+                {d.by === "link" ? "نفس اللينك" : "نفس الكلام"} {where(d.item)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {confirming && crowded.length > 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <p className="font-bold">متأكد؟ 🤔</p>

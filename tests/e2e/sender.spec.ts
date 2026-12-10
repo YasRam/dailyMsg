@@ -222,4 +222,19 @@ test.describe("sender page", () => {
     await expect(page.getByText("جالك من الشير")).toHaveCount(0);
     expect(new URL(page.url()).search).toBe("");
   });
+
+  test("warns about a repeated link but still adds it", async ({ page }) => {
+    const state = senderState([
+      item({ id: 8, category_id: 2, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", reveal: {
+        id: 1, kind: "daily", reveal_date: "2026-12-01", opened_at: "2026-12-01T12:00:00Z", comments: [] } }),
+    ]);
+    await mockBackend(page, state);
+    await page.goto("/sender");
+
+    await page.getByPlaceholder(/اكتب الرسالة/).fill("https://youtu.be/dQw4w9WgXcQ?si=abc");
+    await expect(page.getByText("⚠️ فيه حاجة متكررة — تقدر تضيفها عادي")).toBeVisible();
+    await expect(page.getByText(/نفس اللينك اتبعتت قبل كده في «أغنية»/)).toBeVisible();
+    await page.getByRole("button", { name: "ضيف", exact: true }).click();
+    await expect.poll(() => added(state).length).toBe(1);
+  });
 });
