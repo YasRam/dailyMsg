@@ -50,15 +50,8 @@ export function Today() {
 
       <Countdown events={events} />
 
-      {/* the morning sentence she got as a notification — already open */}
-      {morning.map((card) => (
-        <section key={card.id} className="flex flex-col gap-3">
-          <h3 className="font-display text-2xl text-stone-600">{cardTitle(card.category)}</h3>
-          <RevealableCard card={card} />
-        </section>
-      ))}
-
-      {cards.map((card) => (
+      {/* the morning sentence she got as a notification — already open — then today's cards */}
+      {[...morning, ...cards].map((card) => (
         <section key={card.id} className="flex flex-col gap-3">
           <h3 className="font-display text-2xl text-stone-600">{cardTitle(card.category)}</h3>
           <RevealableCard card={card} />

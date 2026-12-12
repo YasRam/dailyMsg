@@ -203,7 +203,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
 }
 
 /** "12:00" → "12 الظهر", "21:30" → "9:30 بالليل" */
-export function timeLabel(hhmm: string) {
+function timeLabel(hhmm: string) {
   const [h, m] = hhmm.split(":").map(Number);
   const h12 = h % 12 || 12;
   const part = h < 5 ? "بالليل" : h < 12 ? "الصبح" : h < 15 ? "الظهر" : h < 18 ? "العصر" : "بالليل";

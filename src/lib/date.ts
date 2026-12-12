@@ -28,13 +28,6 @@ export const formatDay = (value: string) =>
 
 export const formatDateTime = (iso: string) => dateTimeFormatter.format(new Date(iso));
 
-/** Current hour in Cairo (0–23). */
-export function cairoHour(): number {
-  return Number(
-    new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(new Date()),
-  );
-}
-
 /** Days since a fixed epoch — used to rotate default quotes daily. */
 export function dayIndex(): number {
   return Math.floor(new Date(`${cairoDate()}T00:00:00Z`).getTime() / 86_400_000);
