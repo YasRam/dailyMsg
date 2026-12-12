@@ -38,6 +38,7 @@ export interface Card {
   meta: ItemMeta | null;
   image_path: string | null;
   is_fallback: boolean;
+  favorite?: boolean;
   comments: Comment[];
 }
 
@@ -153,6 +154,8 @@ export const api = {
   addComment: (revealId: number, body: string) =>
     rpc<Comment>("add_comment", { p_reveal_id: revealId, p_body: body }),
   getArchive: () => rpc<ArchiveDay[]>("get_archive"),
+  setFavorite: (revealId: number, on: boolean) =>
+    rpc<boolean>("set_favorite", { p_reveal_id: revealId, p_on: on }),
 
   // sender
   listCategories: () => rpc<Category[]>("list_categories"),

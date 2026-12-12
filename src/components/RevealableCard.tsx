@@ -7,6 +7,7 @@ import { ScratchCard } from "./ScratchCard";
 import { MessageCard } from "./MessageCard";
 import { CardContent } from "./CardContent";
 import { CommentBox } from "./CommentBox";
+import { FavoriteButton } from "./FavoriteButton";
 
 const heart = confetti.shapeFromText({ text: "❤️", scalar: 2 });
 const pinkHeart = confetti.shapeFromText({ text: "💗", scalar: 2 });
@@ -31,7 +32,7 @@ export function RevealableCard({ card }: { card: Card }) {
     try {
       const result = await api.openReveal(card.id);
       setOpened(result);
-      if (result.first_open) notify("message_opened", { category: card.category.name });
+      if (result.first_open) notify("message_opened", { category: card.category.name, reveal_id: card.id });
     } catch (error) {
       opening.current = false;
       toast.error(errorText(error));
@@ -54,7 +55,12 @@ export function RevealableCard({ card }: { card: Card }) {
       <MessageCard
         emoji={card.category.emoji}
         unfold={justOpened}
-        footer={<CommentBox revealId={card.id} categoryName={card.category.name} initial={opened.comments} />}
+        footer={
+          <>
+            <FavoriteButton revealId={card.id} initial={Boolean(opened.favorite ?? card.favorite)} />
+            <CommentBox revealId={card.id} categoryName={card.category.name} initial={opened.comments} />
+          </>
+        }
       >
         {content}
       </MessageCard>

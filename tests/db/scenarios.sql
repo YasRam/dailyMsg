@@ -182,6 +182,25 @@ do $$ declare today date := (now() at time zone 'Africa/Cairo')::date; t jsonb; 
 end $$;
 
 
+-- 11b. favourites: only opened cards; relock clears it
+select pg_temp.reset();
+do $$ declare r bigint; begin
+  set local role anon;
+  perform public.add_items(1, '[{"body":"حلوة"}]');
+  r := (pg_temp.cards(1) -> 0 ->> 'id')::bigint;
+  begin
+    perform public.set_favorite(r, true);
+    assert false, 'unopened card cannot be a favourite';
+  exception when sqlstate 'P0002' then null; end;
+  perform public.open_reveal(r);
+  assert public.set_favorite(r, true), 'favourite on';
+  assert (public.get_archive() -> 0 -> 'items' -> 0 ->> 'favorite')::boolean, 'archive shows favourite';
+  perform public.relock_item(1);
+end $$;
+do $$ begin
+  assert not (select favorite from public.reveals where item_id = 1), 'relock clears favourite';
+end $$;
+
 -- 12. release times: nothing new before the category's time; yesterday stays visible
 select pg_temp.reset();
 set app.now_time = '13:00';

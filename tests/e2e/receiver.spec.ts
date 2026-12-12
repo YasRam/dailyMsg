@@ -1,4 +1,4 @@
-import { test, expect, mockBackend, newState, emptyToday, card, categories, scratchAll } from "./fixtures";
+import { test, expect, mockBackend, newState, emptyToday, card, categories, scratchAll, type Json } from "./fixtures";
 
 test.describe("Sara's page", () => {
   test("shows nothing but the enable button until notifications are on, and loads no data", async ({ page }) => {
@@ -94,7 +94,7 @@ test.describe("Sara's page", () => {
     await page.goto("/");
     await scratchAll(page);
     await expect(page.getByText("بعشقك")).toBeVisible();
-    expect(pushes).toEqual([{ event: "message_opened", category: "رسالة" }]);
+    expect(pushes).toEqual([{ event: "message_opened", category: "رسالة", reveal_id: 7 }]);
   });
 
   test("ذكرياتنا lists days and opens one to show what was sent", async ({ page }) => {
@@ -119,5 +119,39 @@ test.describe("Sara's page", () => {
     const order = await page.locator("main li p.font-bold").allInnerTexts();
     expect(order[0]).toContain("جملة الصبح");
     expect(order[1]).toContain("رسالة");
+  });
+
+  test("❤️ marks a memory as favourite and the filter shows only favourites", async ({ page }) => {
+    const state = newState({
+      archive: [
+        {
+          date: "2026-12-10",
+          banner: null,
+          items: [card({ id: 21, category: categories.message, opened_at: "2026-12-10T12:00:00Z", body: "دي عجبتني" })],
+        },
+        {
+          date: "2026-12-09",
+          banner: null,
+          items: [card({ id: 20, category: categories.message, opened_at: "2026-12-09T12:00:00Z", body: "عادية" })],
+        },
+      ],
+    });
+    state.handlers.set_favorite = (args) => args.p_on;
+    await mockBackend(page, state);
+    await page.goto("/archive");
+
+    await page.getByRole("button", { name: /الخميس|الأربعاء|١٠|10/ }).first().click();
+    await page.getByRole("button", { name: "حطيها في المفضلة" }).click();
+    await expect(page.getByRole("button", { name: "شيليها من المفضلة" })).toBeVisible();
+    await expect
+      .poll(() => state.calls.filter((c) => c.fn === "set_favorite").map((c) => [c.args.p_reveal_id, c.args.p_on]))
+      .toEqual([[21, true]]);
+
+    // the server now reports it as a favourite
+    (state.archive[0].items as Json[])[0].favorite = true;
+    await page.reload();
+    await page.getByRole("radio", { name: /المفضلة/ }).click();
+    await expect(page.getByText("دي عجبتني")).toBeVisible();
+    await expect(page.getByText("عادية")).toHaveCount(0);
   });
 });

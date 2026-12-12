@@ -27,7 +27,7 @@ export function CommentBox({ revealId, categoryName, initial }: CommentBoxProps)
       const comment = await api.addComment(revealId, trimmed);
       setComments((prev) => [...prev, comment]);
       setText("");
-      notify("comment_added", { category: categoryName, body: commentPreview(trimmed) });
+      notify("comment_added", { category: categoryName, body: commentPreview(trimmed), reveal_id: revealId });
       queryClient.invalidateQueries({ queryKey: ["archive"] });
     } catch (error) {
       toast.error(errorText(error));

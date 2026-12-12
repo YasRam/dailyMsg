@@ -9,8 +9,8 @@
 //         categories have nothing ready for tomorrow
 //     Optional { force: "sender" | "receiver" } to test immediately.
 //  2) From the app (no accounts):
-//       - { event: "message_opened", category } → sender
-//       - { event: "comment_added", category, body } → sender
+//       - { event: "message_opened", category, reveal_id } → sender (opens that card in ذكرياتنا)
+//       - { event: "comment_added", category, body, reveal_id } → sender
 //       - { event: "bonus_granted", category } → receiver
 //       - { event: "shown_now", reveal_id, delivery } → receiver (sender pressed "اعرضه دلوقتي")
 //
@@ -229,12 +229,16 @@ Deno.serve(async (req) => {
   }
 
   // 2) app events
+  // tapping the notification opens that card in the sender's ذكرياتنا
+  const revealId = Number(payload?.reveal_id);
+  const memoryUrl = Number.isInteger(revealId) && revealId > 0 ? `/sender?memory=${revealId}` : "/sender";
+
   if (event === "message_opened") {
     return json(
       await sendTo("sender", {
         title: `${RECEIVER_NAME} فتحت ${category || "الكارت"} 💖`,
         body: "خربشت الكارت وشافته.",
-        url: "/sender",
+        url: memoryUrl,
         tag: "opened",
       }),
     );
@@ -246,7 +250,7 @@ Deno.serve(async (req) => {
       await sendTo("sender", {
         title: `${RECEIVER_NAME} علّقت على ${category || "الكارت"} 💬`,
         body: clip(body) || "كتبتلك كومنت.",
-        url: "/sender",
+        url: memoryUrl,
         tag: "comment",
       }),
     );

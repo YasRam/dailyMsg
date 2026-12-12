@@ -237,4 +237,31 @@ test.describe("sender page", () => {
     await page.getByRole("button", { name: "ضيف", exact: true }).click();
     await expect.poll(() => added(state).length).toBe(1);
   });
+
+  test("a notification link opens that card in ذكرياتنا with Sara's comment", async ({ page }) => {
+    const state = senderState();
+    state.archive = [
+      {
+        date: "2026-12-11",
+        banner: null,
+        items: [
+          {
+            id: 31, kind: "daily", reveal_date: "2026-12-11", opened_at: "2026-12-11T12:00:00Z", favorite: true,
+            category: { id: 1, name: "رسالة", emoji: "💌", delivery: "scratch", card_title: null },
+            body: "وحشتيني", url: null, meta: null, image_path: null, is_fallback: false,
+            comments: [{ id: 1, author: "receiver", body: "وانت كمان 🥹", created_at: "2026-12-11T12:05:00Z" }],
+          },
+        ],
+      },
+    ];
+    await mockBackend(page, state);
+    await page.goto("/sender?memory=31");
+
+    await expect(page.getByRole("tab", { name: "ذكرياتنا 🤍" })).toHaveAttribute("aria-selected", "true");
+    const focused = page.locator("[data-focused]");
+    await expect(focused).toContainText("وحشتيني");
+    await expect(focused).toContainText("وانت كمان 🥹");
+    await expect(focused.getByLabel("في المفضلة")).toBeVisible();
+    await expect(page.getByPlaceholder(/اكتبي كومنت/)).toHaveCount(0); // read-only for the sender
+  });
 });
