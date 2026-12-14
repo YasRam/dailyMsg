@@ -44,7 +44,7 @@ export function EventsTab() {
           return (
             <li key={e.id} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
               <span className="text-3xl">{e.emoji}</span>
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <p className="font-bold">{e.title}</p>
                 <p className="text-xs text-stone-500">
                   {formatFullDate(e.event_date)} {e.yearly ? "· كل سنة" : ""} · 🔔 قبلها بـ{" "}
@@ -126,7 +126,7 @@ function EventForm({ event, onDone }: { event?: EventRow; onDone?: () => void })
           onChange={(e) => setTitle(e.target.value)}
           maxLength={80}
           placeholder="مثلاً: عيد ميلاد سارة، أول خروجة، الخطوبة"
-          className="flex-1 rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
+          className="min-w-0 flex-1 rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -135,7 +135,7 @@ function EventForm({ event, onDone }: { event?: EventRow; onDone?: () => void })
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
+          className="min-w-0 max-w-full rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
         />
         <label className="flex items-center gap-2 text-sm">
           العد التنازلي يبدأ قبلها بـ

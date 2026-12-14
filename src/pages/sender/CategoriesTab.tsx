@@ -40,7 +40,7 @@ function CategoryRow({ category }: { category: Category }) {
   return (
     <li className={`flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ${category.is_active ? "" : "opacity-50"}`}>
       <span className="text-3xl">{category.emoji}</span>
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         <p className="font-bold">
           {category.name} {!category.is_active && <span className="text-xs text-stone-400">(متوقف)</span>}
         </p>
@@ -121,7 +121,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
           onChange={(e) => setName(e.target.value)}
           maxLength={40}
           placeholder="اسم القسم (مثلاً: صورة، ذكرى، نكتة)"
-          className="flex-1 rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
+          className="min-w-0 flex-1 rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
         />
       </div>
 
@@ -165,7 +165,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
             value={time || category?.release_time || defaultTime}
             onChange={(e) => setTime(e.target.value)}
             aria-label="وقت الظهور"
-            className="rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-800 outline-none focus:border-brand-500"
+            className="min-w-0 shrink-0 rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-800 outline-none focus:border-brand-500"
           />
         </label>
       )}
