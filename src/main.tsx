@@ -31,6 +31,16 @@ if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
   });
 }
 
+// A tapped notification asks an already-open page to go to the card it is about.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data as { type?: string; url?: string } | null;
+    if (data?.type === "open-url" && data.url && new URL(data.url).origin === location.origin) {
+      location.assign(data.url);
+    }
+  });
+}
+
 // The sender page installs as its own app that opens on /sender.
 if (location.pathname.startsWith("/sender")) {
   document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest-sender.webmanifest");

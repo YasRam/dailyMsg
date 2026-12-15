@@ -65,16 +65,25 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url: string = event.notification.data?.url ?? "/";
 
+  const target = new URL(url, self.location.origin).href;
+  const isSender = (href: string) => new URL(href).pathname.startsWith("/sender");
+
   event.waitUntil(
     (async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of windows) {
-        if ("focus" in client) {
-          await (client as WindowClient).navigate(url).catch(() => undefined);
-          return (client as WindowClient).focus();
-        }
+      // Sara's app ("/") and the sender app ("/sender") share this worker: reuse a window of the same app only.
+      const windows = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })) as WindowClient[];
+      const client = windows.find((c) => isSender(c.url) === isSender(target));
+      // focus() first: the click's permission to bring a window up expires if we wait for a navigation
+      const focused = client && (await client.focus().catch(() => null));
+      if (!focused) {
+        await self.clients.openWindow(target);
+        return;
       }
-      return self.clients.openWindow(url);
+      if (focused.url !== target) {
+        // navigate() only works on controlled pages; otherwise the page navigates itself
+        const done = await focused.navigate(target).catch(() => null);
+        if (!done) focused.postMessage({ type: "open-url", url: target });
+      }
     })(),
   );
 });
