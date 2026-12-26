@@ -113,6 +113,7 @@ export async function mockBackend(page: Page, state: MockState, opts: { notifica
   await page.route("**/functions/v1/push", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: '{"sent":0}' }),
   );
+  await page.route("https://www.tiktok.com/oembed**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.route("**/functions/v1/unfurl", (route) =>
     route.fulfill({
       status: 200,

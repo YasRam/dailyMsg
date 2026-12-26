@@ -14,10 +14,24 @@ export const youTubeThumbnail = (id: string) => `https://i.ytimg.com/vi/${id}/hq
 /** Title (and a picture copied into storage) for any other shared link — Facebook, TikTok, Instagram… */
 export async function fetchLinkMeta(url: string): Promise<{ meta: ItemMeta; image_path: string | null }> {
   try {
-    const { data } = await supabase.functions.invoke<{ title?: string; image_path?: string }>("unfurl", { body: { url } });
-    return { meta: data?.title ? { title: data.title } : {}, image_path: data?.image_path ?? null };
+    // TikTok answers its oEmbed to browsers (not always to the server): ask here first
+    const tiktok = /^https?:\/\/([\w-]+\.)*tiktok\.com\//i.test(url) ? await tikTokOEmbed(url) : null;
+    const { data } = await supabase.functions.invoke<{ title?: string; image_path?: string }>("unfurl", {
+      body: { url, image: tiktok?.thumbnail_url },
+    });
+    const title = data?.title ?? tiktok?.title;
+    return { meta: title ? { title } : {}, image_path: data?.image_path ?? null };
   } catch {
     return { meta: {}, image_path: null }; // the link still works without them
+  }
+}
+
+async function tikTokOEmbed(url: string): Promise<{ title?: string; thumbnail_url?: string } | null> {
+  try {
+    const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
+    return res.ok ? ((await res.json()) as { title?: string; thumbnail_url?: string }) : null;
+  } catch {
+    return null;
   }
 }
 

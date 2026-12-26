@@ -1,6 +1,7 @@
 // =====================================================================
 //  unfurl — title + picture for a shared link (Facebook, TikTok, Instagram…)
-//  POST { url } → { title?, image_path? }
+//  POST { url, image? } → { title?, image_path? }
+//  `image`: a picture URL the app already found (e.g. TikTok oEmbed in the browser) to copy
 //  The picture is copied into the `media` bucket: social CDN links expire.
 // =====================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -32,6 +33,9 @@ const json = (body: unknown, status = 200) =>
 
 // Facebook/Instagram serve their preview tags to their own crawler
 const CRAWLER_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+// other sites answer a normal phone browser better
+const BROWSER_UA =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
 const MAX_HTML = 600_000;
 const MAX_IMAGE = 1_000_000; // bucket limit
 const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -95,17 +99,20 @@ async function readText(res: Response): Promise<string> {
 }
 
 async function fromTikTok(url: URL) {
-  const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url.href)}`, { signal: timeout(5000) });
+  const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url.href)}`, {
+    signal: timeout(5000),
+    headers: { "User-Agent": BROWSER_UA },
+  });
   if (!res.ok) return null;
   const d = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
   return { title: d.title || d.author_name || null, image: d.thumbnail_url ?? null };
 }
 
-async function fromPage(url: URL) {
+async function fromPage(url: URL, ua = CRAWLER_UA): Promise<{ title: string | null; image: string | null } | null> {
   const res = await fetch(url, {
     redirect: "follow",
     signal: timeout(6000),
-    headers: { "User-Agent": CRAWLER_UA, "Accept-Language": "ar,en;q=0.8", Accept: "text/html" },
+    headers: { "User-Agent": ua, "Accept-Language": "ar,en;q=0.8", Accept: "text/html" },
   });
   if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html")) return null;
   const html = await readText(res);
@@ -113,6 +120,7 @@ async function fromPage(url: URL) {
   const title = metaTag(html, ["og:title", "twitter:title"]) ?? (pageTitle ? decode(pageTitle) : null);
   let image = metaTag(html, ["og:image", "og:image:url", "twitter:image"]);
   if (image) image = new URL(image, res.url).href;
+  if (!title && !image && ua === CRAWLER_UA) return fromPage(url, BROWSER_UA);
   return { title, image };
 }
 
@@ -141,9 +149,11 @@ Deno.serve(async (req) => {
   try {
     const isTikTok = /(^|\.)tiktok\.com$/i.test(url.hostname);
     const found = (isTikTok ? await fromTikTok(url).catch(() => null) : null) ?? (await fromPage(url).catch(() => null));
-    if (!found) return json({});
-    const title = found.title && !/^(facebook|instagram|tiktok|log in|تسجيل الدخول)/i.test(found.title) ? found.title.slice(0, 200) : undefined;
-    const image_path = found.image ? await copyImage(found.image).catch(() => null) : null;
+    const hint = typeof payload?.image === "string" ? payload.image : null;
+    if (!found && !hint) return json({});
+    const title = found?.title && !/^(facebook|instagram|tiktok|log in|تسجيل الدخول)/i.test(found.title) ? found.title.slice(0, 200) : undefined;
+    const src = found?.image ?? hint;
+    const image_path = src ? await copyImage(src).catch(() => null) : null;
     return json({ ...(title ? { title } : {}), ...(image_path ? { image_path } : {}) });
   } catch {
     return json({});
