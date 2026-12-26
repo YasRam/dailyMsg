@@ -228,6 +228,7 @@ export const api = {
       p_image_path: i.image_path,
     }),
   deleteItem: (id: number) => rpc<void>("delete_item", { p_id: id }),
+  deleteCategory: (id: number) => rpc<void>("delete_category", { p_id: id }),
   relockItem: (id: number) => rpc<void>("relock_item", { p_item_id: id }),
   showNow: (id: number) =>
     rpc<{ reveal_id: number; delivery: Delivery; category: string }>("show_now", { p_item_id: id }),

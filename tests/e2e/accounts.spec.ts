@@ -101,4 +101,31 @@ test.describe("accounts", () => {
     await expect(page).toHaveURL(/\/$/);
     expect(state.calls.find((c) => c.fn === "accept_invite")?.args).toEqual({ p_token: "tok123" });
   });
+
+  test("the guide explains the app", async ({ page }) => {
+    await mockBackend(page, newState());
+    await page.goto("/");
+    await page.getByRole("button", { name: "إزاي التطبيق شغال؟" }).click();
+    const guide = page.getByRole("dialog", { name: "إزاي التطبيق شغال؟" });
+    await expect(guide).toContainText("الربط");
+    await expect(guide).toContainText("اعرضها دلوقتي");
+    await guide.getByRole("button", { name: "تمام 👍" }).click();
+    await expect(guide).toHaveCount(0);
+  });
+
+  test("a category can be deleted after confirming", async ({ page }) => {
+    const state = newState();
+    state.handlers.list_categories = () => [
+      { id: 7, name: "فيلم", emoji: "🎬", delivery: "scratch", fallback_text: null, card_title: null, release_time: "12:00",
+        sort_order: 30, is_active: true, ready_tomorrow: 0, undated: 0, unused_bonus: 0, today_opened: false },
+    ];
+    state.handlers.list_items = () => [];
+    await mockBackend(page, state);
+    await page.goto("/send");
+    await page.getByRole("tab", { name: /الأقسام/ }).click();
+    await page.getByRole("button", { name: "مسح" }).click();
+    expect(state.calls.some((c) => c.fn === "delete_category")).toBe(false);
+    await page.getByRole("button", { name: "متأكد؟ اللي لسه متبعتش هيتمسح" }).click();
+    await expect.poll(() => state.calls.find((c) => c.fn === "delete_category")?.args).toEqual({ p_id: 7 });
+  });
 });

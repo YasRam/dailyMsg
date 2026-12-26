@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, cardTitle, errorText, type Category, type Delivery } from "../../lib/api";
 import { FullScreenSpinner } from "../../components/Layout";
+import { ConfirmButton } from "../../components/ConfirmButton";
 
 const DELIVERY: Record<Delivery, { label: string; hint: string }> = {
   scratch: { label: "كارت تخربشه", hint: "يظهرلها كارت كل يوم في الأبلكيشن" },
@@ -30,6 +31,17 @@ export function CategoriesTab() {
 
 function CategoryRow({ category }: { category: Category }) {
   const [editing, setEditing] = useState(false);
+  const queryClient = useQueryClient();
+  // seen cards stay in ذكرياتنا; what wasn't sent yet is removed
+  const remove = useMutation({
+    mutationFn: () => api.deleteCategory(category.id),
+    onSuccess: () => {
+      toast.success(`اتمسح «${category.name}»`);
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+    },
+    onError: (error) => toast.error(errorText(error)),
+  });
   if (editing) {
     return (
       <li>
@@ -52,9 +64,18 @@ function CategoryRow({ category }: { category: Category }) {
           <p className="text-xs text-stone-400">لو فاضي: «{category.fallback_text}»</p>
         )}
       </div>
-      <button type="button" onClick={() => setEditing(true)} className="text-sm text-stone-500 hover:text-stone-800">
-        تعديل
-      </button>
+      <div className="flex flex-col items-end gap-1">
+        <button type="button" onClick={() => setEditing(true)} className="text-sm text-stone-500 hover:text-stone-800">
+          تعديل
+        </button>
+        <ConfirmButton
+          onConfirm={() => remove.mutate()}
+          confirmText="متأكد؟ اللي لسه متبعتش هيتمسح"
+          className="text-xs text-stone-400 hover:text-red-600"
+        >
+          مسح
+        </ConfirmButton>
+      </div>
     </li>
   );
 }

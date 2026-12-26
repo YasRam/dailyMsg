@@ -167,6 +167,36 @@ do $$ begin
   assert couples.whoami() -> 'partner' ->> 'name' = 'other', 'linked by link';
 end $$;
 
+-- 8b. deleting a category: seen cards stay in memories, the rest goes
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare v_cat bigint; r bigint; begin
+  set local role authenticated;
+  select (c ->> 'id')::bigint into v_cat from jsonb_array_elements(couples.list_categories()) c where c ->> 'name' = 'فيلم';
+  perform couples.add_items(v_cat, '[{"body":"فيلم اتشاف"},{"body":"فيلم لسه"}]');
+  perform set_config('test.cat', v_cat::text, false);
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare t jsonb; begin
+  set local role authenticated;
+  t := couples.get_today();
+  perform couples.open_reveal((select (c ->> 'id')::bigint from jsonb_array_elements(t -> 'cards') c where c -> 'category' ->> 'name' = 'فيلم'));
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare n int; begin
+  set local role authenticated;
+  n := jsonb_array_length(couples.list_categories());
+  perform couples.delete_category(current_setting('test.cat')::bigint);
+  assert jsonb_array_length(couples.list_categories()) = n - 1, 'category gone from the list';
+  assert (select count(*) from jsonb_array_elements(couples.get_archive() -> 0 -> 'items') i where i ->> 'body' = 'فيلم اتشاف') = 1,
+    'seen card still in memories';
+  assert (select count(*) from jsonb_array_elements(couples.list_items()) i where i ->> 'body' = 'فيلم لسه') = 0, 'unseen card removed';
+  -- an empty category is deleted for good
+  perform couples.delete_category((select (c ->> 'id')::bigint from jsonb_array_elements(couples.list_categories()) c where c ->> 'name' = 'صورة'));
+end $$;
+do $$ begin
+  assert not exists (select 1 from couples.categories where owner = '00000000-0000-0000-0000-00000000000c' and name = 'صورة'), 'empty one removed';
+end $$;
+
 -- 9. the API needs a signed-in user
 select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
