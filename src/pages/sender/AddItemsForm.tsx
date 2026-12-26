@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorText, type Category, type NewItem } from "../../lib/api";
-import { addDays, parseBulk, parseSingle } from "../../lib/bulk";
+import { addDays, parseBulk, parseSingle, serializeBulk } from "../../lib/bulk";
 import { cairoDate, formatDay } from "../../lib/date";
 import { deleteImage, uploadImage } from "../../lib/media";
 import { findDuplicates } from "../../lib/duplicates";
-import { fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
+import { fetchLinkMeta, fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
 
 type Mode = "single" | "multi";
 
@@ -74,6 +74,21 @@ export function AddItemsForm({
   // repeats of something already added: a heads-up only, adding still works
   const categories = useQuery({ queryKey: ["categories"], queryFn: api.listCategories });
   const duplicates = useMemo(() => findDuplicates(drafts, items.data ?? []), [drafts, items.data]);
+  const duplicateIndexes = useMemo(() => new Set(duplicates.map((d) => d.index)), [duplicates]);
+  // drop one new card (a repeat) from the box above, with its photo
+  const removeDraft = (index: number) => {
+    if (mode === "single") {
+      setText("");
+      setFiles([]);
+    } else {
+      const parsed = parseBulk(text);
+      parsed.splice(index, 1);
+      setText(serializeBulk(parsed));
+      setFiles((fs) => fs.filter((_, i) => i !== index));
+    }
+    if (fileInput.current) fileInput.current.value = "";
+    setConfirming(false);
+  };
   const where = (it: (typeof duplicates)[number]["item"]) => {
     const cat = categories.data?.find((c) => c.id === it.category_id);
     const inCat = cat && cat.id !== category.id ? ` في «${cat.name}»` : "";
@@ -129,10 +144,25 @@ export function AddItemsForm({
             image_path = await uploadImage(d.file);
             uploaded.push(image_path);
           }
+          let meta = {};
+          if (d.url && getYouTubeId(d.url)) meta = await fetchYouTubeMeta(d.url);
+          else if (d.url) {
+            setProgress("بيجيب عنوان اللينك…");
+            const link = await fetchLinkMeta(d.url);
+            meta = link.meta;
+            // the link's picture, unless a photo was picked for this card
+            if (link.image_path) {
+              if (image_path) await deleteImage(link.image_path);
+              else {
+                image_path = link.image_path;
+                uploaded.push(image_path);
+              }
+            }
+          }
           items.push({
             body: d.body,
             url: d.url,
-            meta: d.url && getYouTubeId(d.url) ? await fetchYouTubeMeta(d.url) : {},
+            meta,
             image_path,
             scheduled_for: dateFor(i),
           });
@@ -241,7 +271,17 @@ export function AddItemsForm({
               const yt = getYouTubeId(d.url);
               const thumb = d.preview ?? (yt ? youTubeThumbnail(yt) : null);
               return (
-                <li key={i} className="overflow-hidden rounded-xl border border-stone-100 bg-stone-50 text-xs">
+                <li
+                  key={i}
+                  className={`relative overflow-hidden rounded-xl border bg-stone-50 text-xs ${
+                    duplicateIndexes.has(i) ? "border-amber-400 ring-2 ring-amber-300" : "border-stone-100"
+                  }`}
+                >
+                  {duplicateIndexes.has(i) && (
+                    <span className="absolute start-1 top-1 rounded-full bg-amber-400 px-2 py-0.5 font-bold text-amber-950">
+                      ⚠️ متكرر
+                    </span>
+                  )}
                   {thumb ? (
                     <img src={thumb} alt="" className="aspect-square w-full object-cover" />
                   ) : (
@@ -305,9 +345,18 @@ export function AddItemsForm({
           <p className="font-bold">⚠️ فيه حاجة متكررة — تقدر تضيفها عادي</p>
           <ul className="mt-1 flex flex-col gap-0.5">
             {duplicates.map((d) => (
-              <li key={d.index}>
-                {drafts.length > 1 && `الكارت ${(d.index + 1).toLocaleString("ar-EG")}: `}
-                {d.by === "link" ? "نفس اللينك" : "نفس الكلام"} {where(d.item)}
+              <li key={d.index} className="flex items-center justify-between gap-2">
+                <span>
+                  {drafts.length > 1 && `الكارت ${(d.index + 1).toLocaleString("ar-EG")}: `}
+                  {d.by === "link" ? "نفس اللينك" : "نفس الكلام"} {where(d.item)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeDraft(d.index)}
+                  className="shrink-0 rounded-full bg-white px-3 py-1 font-bold text-amber-800 hover:bg-amber-100"
+                >
+                  🗑️ شيله
+                </button>
               </li>
             ))}
           </ul>

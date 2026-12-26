@@ -33,6 +33,7 @@ export function CardContent({ body, url, meta, imagePath }: CardContentProps) {
       {body && (
         <p className="max-w-[34ch] whitespace-pre-wrap text-center text-2xl leading-[1.9] text-stone-800">{body}</p>
       )}
+      {url && !videoId && meta?.title && <p className="text-center text-sm text-stone-500">{meta.title}</p>}
       {url && !videoId && (
         <a
           href={url}

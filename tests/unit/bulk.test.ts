@@ -43,3 +43,16 @@ describe("addDays", () => {
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
   });
 });
+
+describe("serializeBulk", () => {
+  it("parses back to the same cards, so one card can be removed from the box", async () => {
+    const { serializeBulk } = await import("../../src/lib/bulk");
+    const text = "أول رسالة\nhttps://youtu.be/dQw4w9WgXcQ\nتانية\nhttps://fb.watch/x";
+    const parsed = parseBulk(text);
+    parsed.splice(0, 1);
+    expect(parseBulk(serializeBulk(parsed))).toEqual([{ body: "تانية", url: "https://fb.watch/x" }]);
+    const all = parseBulk(text);
+    expect(parseBulk(serializeBulk(all))).toEqual(all);
+  });
+});
+

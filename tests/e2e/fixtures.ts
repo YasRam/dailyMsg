@@ -113,6 +113,13 @@ export async function mockBackend(page: Page, state: MockState, opts: { notifica
   await page.route("**/functions/v1/push", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: '{"sent":0}' }),
   );
+  await page.route("**/functions/v1/unfurl", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(state.handlers.unfurl ? state.handlers.unfurl(route.request().postDataJSON() as Json) : {}),
+    }),
+  );
   await page.route("https://noembed.com/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: '{"title":"Test Song"}' }),
   );

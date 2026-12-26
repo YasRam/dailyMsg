@@ -42,6 +42,8 @@ function senderState(items: Json[] = []): MockState {
   });
 }
 
+/** a date N days from today (YYYY-MM-DD) — date inputs refuse past days */
+const futureDay = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const added = (s: MockState) => s.calls.filter((c) => c.fn === "add_items").map((c) => c.args.p_items as Json[]);
 
 test.describe("sender page", () => {
@@ -84,7 +86,8 @@ test.describe("sender page", () => {
 
     await page.getByRole("radio", { name: "كذا واحدة" }).click();
     await page.getByPlaceholder(/كل سطر = كارت/).fill("أ\nب\nج");
-    await page.locator('input[type="date"]').first().fill("2026-12-20");
+    const day = futureDay(5);
+    await page.locator('input[type="date"]').first().fill(day);
     await page.getByRole("radio", { name: "كلهم في اليوم ده" }).click();
 
     await page.getByRole("button", { name: /^ضيف/ }).click();
@@ -93,7 +96,7 @@ test.describe("sender page", () => {
 
     await page.getByRole("button", { name: "أيوه ضيف" }).click();
     await expect.poll(() => added(state).length).toBe(1);
-    expect(added(state)[0].map((i) => i.scheduled_for)).toEqual(["2026-12-20", "2026-12-20", "2026-12-20"]);
+    expect(added(state)[0].map((i) => i.scheduled_for)).toEqual([day, day, day]);
   });
 
   test("'يوم ورا يوم' spreads cards over consecutive days", async ({ page }) => {
@@ -103,12 +106,13 @@ test.describe("sender page", () => {
 
     await page.getByRole("radio", { name: "كذا واحدة" }).click();
     await page.getByPlaceholder(/كل سطر = كارت/).fill("أ\nب\nج");
-    await page.locator('input[type="date"]').first().fill("2026-12-30");
+    const start = futureDay(4);
+    await page.locator('input[type="date"]').first().fill(start);
     await page.getByRole("radio", { name: "يوم ورا يوم" }).click();
     await page.getByRole("button", { name: /^ضيف/ }).click();
 
     await expect.poll(() => added(state).length).toBe(1);
-    expect(added(state)[0].map((i) => i.scheduled_for)).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
+    expect(added(state)[0].map((i) => i.scheduled_for)).toEqual([start, futureDay(5), futureDay(6)]);
   });
 
   test("preview lets you scratch without opening the card for Sara", async ({ page }) => {
@@ -263,5 +267,33 @@ test.describe("sender page", () => {
     await expect(focused).toContainText("وانت كمان 🥹");
     await expect(focused.getByLabel("في المفضلة")).toBeVisible();
     await expect(page.getByPlaceholder(/اكتبي كومنت/)).toHaveCount(0); // read-only for the sender
+  });
+
+  test("a repeated card is marked and can be removed from the box", async ({ page }) => {
+    const state = senderState([item({ id: 8, body: "وحشتيني" })]);
+    await mockBackend(page, state);
+    await page.goto("/sender");
+
+    await page.getByRole("radio", { name: "كذا واحدة" }).click();
+    await page.getByPlaceholder(/./).first().fill("جديدة خالص\n\nوحشتيني\n\nكمان واحدة");
+    await expect(page.getByText("⚠️ متكرر")).toHaveCount(1);
+    await page.getByRole("button", { name: "🗑️ شيله" }).click();
+
+    await expect(page.getByText("⚠️ فيه حاجة متكررة")).toHaveCount(0);
+    await expect(page.locator("textarea")).toHaveValue("جديدة خالص\n\nكمان واحدة");
+  });
+
+  test("a shared Facebook/TikTok link gets its title and picture", async ({ page }) => {
+    const state = senderState();
+    state.handlers.unfurl = () => ({ title: "فيديو حلو", image_path: "links/x.jpg" });
+    await mockBackend(page, state);
+    await page.goto("/sender");
+
+    await page.locator("textarea").fill("https://www.tiktok.com/@a/video/1");
+    await page.getByRole("button", { name: "ضيف", exact: true }).click();
+
+    await expect.poll(() => added(state)).toEqual([
+      [expect.objectContaining({ url: "https://www.tiktok.com/@a/video/1", meta: { title: "فيديو حلو" }, image_path: "links/x.jpg" })],
+    ]);
   });
 });

@@ -57,6 +57,11 @@ export function parseBulk(text: string): Parsed[] {
   return items;
 }
 
+/** Text for the bulk box that parses back to these items (blank line between cards). */
+export function serializeBulk(items: Parsed[]): string {
+  return items.map((i) => [i.body, i.url].filter(Boolean).join("\n")).join("\n\n");
+}
+
 /** YYYY-MM-DD + n days (date-only, no timezone drift). */
 export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
