@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { useAccount } from "../../lib/account";
 import { useState } from "react";
 import { ItemsTab } from "./ItemsTab";
 import { CategoriesTab } from "./CategoriesTab";
@@ -21,8 +23,15 @@ export function SenderPage() {
   });
   const [tab, setTab] = useState<TabId>(focusId ? "memories" : "items");
 
+  const account = useAccount();
   return (
     <>
+      {account.data && !account.data.partner && (
+        <p className="rounded-2xl border border-dashed border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+          لسه مش مربوط بحد — جهّز اللي عايزه، وهيبدأ يوصل أول ما تتربطوا.{" "}
+          <Link to="/account" className="font-bold underline">اتربط</Link>
+        </p>
+      )}
       <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-white p-1 shadow-sm">
         {TABS.map((t) => (
           <button

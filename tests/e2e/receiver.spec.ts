@@ -1,21 +1,6 @@
 import { test, expect, mockBackend, newState, emptyToday, card, categories, scratchAll, type Json } from "./fixtures";
 
 test.describe("Sara's page", () => {
-  test("shows nothing but the enable button until notifications are on, and loads no data", async ({ page }) => {
-    const state = newState({ today: emptyToday({ cards: [card({ id: 1, category: categories.message })] }) });
-    await mockBackend(page, state, { notifications: "default" });
-    await page.goto("/");
-
-    const enable = page.getByRole("button", { name: /فعّلي الإشعارات/ });
-    await expect(enable).toBeVisible();
-    await expect(page.getByText("النهارده", { exact: true })).toHaveCount(0);
-    expect(state.calls.find((c) => c.fn === "get_today")).toBeUndefined();
-
-    await enable.click();
-    await expect(page.getByRole("heading", { name: /عندك النهارده/ })).toBeVisible();
-    expect(state.calls.some((c) => c.fn === "save_push_subscription" && c.args.p_role === "receiver")).toBe(true);
-  });
-
   test("headline counts today's cards in Arabic", async ({ page }) => {
     const state = newState({
       today: emptyToday({
@@ -87,7 +72,7 @@ test.describe("Sara's page", () => {
     });
     const pushes: unknown[] = [];
     await mockBackend(page, state);
-    await page.route("**/functions/v1/push", async (route) => {
+    await page.route("**/functions/v1/couples-push", async (route) => {
       pushes.push(route.request().postDataJSON());
       await route.fulfill({ status: 200, body: "{}" });
     });

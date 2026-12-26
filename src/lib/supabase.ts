@@ -7,6 +7,8 @@ if (!url || !key) {
   throw new Error("Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY in .env");
 }
 
+// accounts version: signed-in users, everything in the `couples` schema
 export const supabase = createClient(url, key, {
-  auth: { persistSession: false, autoRefreshToken: false },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  db: { schema: "couples" },
 });

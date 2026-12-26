@@ -14,11 +14,11 @@ function urlBase64ToUint8Array(base64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-async function saveSubscription(role: Role, sub: PushSubscription) {
+// accounts version: the subscription belongs to the signed-in person, whatever page asked
+async function saveSubscription(_role: Role, sub: PushSubscription) {
   const { endpoint, keys } = sub.toJSON();
   if (!endpoint || !keys?.p256dh || !keys?.auth) throw new Error("invalid subscription");
   const { error } = await supabase.rpc("save_push_subscription", {
-    p_role: role,
     p_endpoint: endpoint,
     p_p256dh: keys.p256dh,
     p_auth: keys.auth,

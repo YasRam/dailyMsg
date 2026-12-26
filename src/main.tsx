@@ -41,11 +41,6 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// The sender page installs as its own app that opens on /sender.
-if (location.pathname.startsWith("/sender")) {
-  document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest-sender.webmanifest");
-}
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

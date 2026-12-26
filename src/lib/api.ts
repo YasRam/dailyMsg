@@ -18,8 +18,23 @@ export const cardTitle = (c: CategoryRef) => c.card_title?.trim() || `${c.emoji}
 export interface Comment {
   id: number;
   author: Role;
+  author_id?: string;
+  author_name?: string;
   body: string;
   created_at: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
+export interface WhoAmI {
+  me: Person & { code: string };
+  partner: Person | null;
+  pair_id: number | null;
+  incoming: { id: number; from: Person; created_at: string }[];
+  outgoing: { id: number; to: Person; created_at: string }[];
 }
 
 export interface ItemMeta {
@@ -39,6 +54,9 @@ export interface Card {
   image_path: string | null;
   is_fallback: boolean;
   favorite?: boolean;
+  /** accounts version: who sent it */
+  from_me?: boolean;
+  from?: Person;
   comments: Comment[];
 }
 
@@ -133,6 +151,17 @@ const ERROR_MESSAGES: Record<string, string> = {
   forbidden: "مينفعش.",
   not_found: "مش موجود.",
   locked: "دي اتفتحت خلاص، مينفعش تتعدّل (بس ممكن تتمسح).",
+  code_not_found: "الكود ده مش موجود، اتأكد منه.",
+  own_code: "ده الكود بتاعك 😄",
+  already_paired: "انت مربوط بحد خلاص. فك الربط الأول.",
+  partner_paired: "الشخص ده مربوط بحد تاني.",
+  invite_not_found: "اللينك ده اتستخدم أو اتلغى.",
+  own_invite: "ده لينك الدعوة بتاعك 😄",
+  request_not_found: "الطلب ده مش موجود.",
+  not_paired: "لازم تتربط بحد الأول.",
+  not_authenticated: "سجّل دخول الأول.",
+  "Invalid login credentials": "الإيميل أو الباسورد غلط.",
+  "User already registered": "الإيميل ده عنده حساب. سجّل دخول.",
 };
 
 export function errorText(error: unknown): string {
@@ -216,11 +245,24 @@ export const api = {
       p_remind_days: e.remind_days,
     }),
   deleteEvent: (id: number) => rpc<void>("delete_event", { p_id: id }),
+
+  // account & linking
+  whoami: () => rpc<WhoAmI>("whoami"),
+  updateProfile: (name: string) => rpc<void>("update_profile", { p_name: name }),
+  requestByCode: (code: string) => rpc<{ request_id?: number; to?: Person; accepted?: boolean }>("request_by_code", { p_code: code }),
+  inviteLinkToken: () => rpc<string>("invite_link_token"),
+  inviteInfo: (token: string) => rpc<{ from: Person; available: boolean } | null>("invite_info", { p_token: token }),
+  acceptInvite: (token: string) => rpc<{ partner: Person }>("accept_invite", { p_token: token }),
+  respondRequest: (id: number, accept: boolean) => rpc<{ accepted: boolean }>("respond_request", { p_id: id, p_accept: accept }),
+  cancelRequest: (id: number) => rpc<void>("cancel_request", { p_id: id }),
+  unlink: (deleteMemories: boolean) => rpc<void>("unlink", { p_delete_memories: deleteMemories }),
+  deleteOldMemories: () => rpc<void>("delete_old_memories"),
 };
 
-type PushEvent = "message_opened" | "comment_added" | "bonus_granted" | "shown_now";
+type PushEvent =
+  | "message_opened" | "comment_added" | "bonus_granted" | "shown_now" | "pair_request" | "pair_accepted";
 
-/** Fire-and-forget push to the other person. */
+/** Fire-and-forget push to the other person (the function works out who that is). */
 export function notify(event: PushEvent, extra?: Record<string, unknown>) {
-  supabase.functions.invoke("push", { body: { event, ...extra } }).catch(() => undefined);
+  supabase.functions.invoke("couples-push", { body: { event, ...extra } }).catch(() => undefined);
 }

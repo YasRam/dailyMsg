@@ -15,9 +15,9 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       injectRegister: null, // registered manually in main.tsx (update checks)
       manifest: {
-        name: "لسارة 💌",
-        short_name: "لسارة",
-        description: "كل يوم رسالة جديدة مستخبية تحت كارت تخربشه",
+        name: "رسايلنا 💌",
+        short_name: "رسايلنا",
+        description: "كل يوم حاجة حلوة بينك وبين اللي بتحبه",
         lang: "ar",
         dir: "rtl",
         start_url: "/",
@@ -26,6 +26,13 @@ export default defineConfig(({ mode }) => ({
         display: "standalone",
         background_color: "#fff7f5",
         theme_color: "#e11d48",
+        // share a link from YouTube/Facebook/TikTok straight into "ابعت"
+        share_target: {
+          action: "/send",
+          method: "GET",
+          enctype: "application/x-www-form-urlencoded",
+          params: { title: "title", text: "text", url: "url" },
+        },
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

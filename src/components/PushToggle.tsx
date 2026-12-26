@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Role } from "../lib/api";
+import { RECEIVER_NAME } from "../lib/config";
 import { enablePush, getPushStatus, type PushStatus } from "../lib/push";
 
 
@@ -67,7 +68,7 @@ export function PushToggle({ role }: { role: Role }) {
       <div>
         <p className="font-bold text-brand-700">فعّل الإشعارات 🔔</p>
         <p className="mt-1 text-sm text-stone-500">
-          عشان يجيلك تذكير بالليل لو بكرة ناقصه حاجات، وتعرف لما سارة تفتح أو تعلّق.
+          {`عشان يجيلك اللي بيتبعتلك، وتعرف لما ${RECEIVER_NAME} يفتح أو يعلّق.`}
         </p>
       </div>
       <button

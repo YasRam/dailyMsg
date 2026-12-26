@@ -50,7 +50,7 @@ test.describe("sender page", () => {
   test("'واحدة' mode saves a multi-line message as ONE card", async ({ page }) => {
     const state = senderState();
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByPlaceholder(/اكتب الرسالة/).fill("ازاى لوحدك كده\nمن غيرى");
     await page.getByRole("button", { name: "ضيف", exact: true }).click();
@@ -63,7 +63,7 @@ test.describe("sender page", () => {
   test("'كذا واحدة' mode: each line is a card, and a link under text joins it", async ({ page }) => {
     const state = senderState();
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByRole("radio", { name: "كذا واحدة" }).click();
     await page
@@ -82,7 +82,7 @@ test.describe("sender page", () => {
   test("asks for confirmation before putting several cards on the same day", async ({ page }) => {
     const state = senderState();
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByRole("radio", { name: "كذا واحدة" }).click();
     await page.getByPlaceholder(/كل سطر = كارت/).fill("أ\nب\nج");
@@ -102,7 +102,7 @@ test.describe("sender page", () => {
   test("'يوم ورا يوم' spreads cards over consecutive days", async ({ page }) => {
     const state = senderState();
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByRole("radio", { name: "كذا واحدة" }).click();
     await page.getByPlaceholder(/كل سطر = كارت/).fill("أ\nب\nج");
@@ -118,7 +118,7 @@ test.describe("sender page", () => {
   test("preview lets you scratch without opening the card for Sara", async ({ page }) => {
     const state = senderState([item({ id: 30, body: "رسالة سرية" })]);
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByRole("button", { name: "👀 معاينة" }).click();
     const dialog = page.getByRole("dialog", { name: "معاينة" });
@@ -138,7 +138,7 @@ test.describe("sender page", () => {
       }),
     ]);
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     const queued = page.locator("li", { hasText: "في الطابور" });
     await queued.getByRole("button", { name: "مسح" }).click();
@@ -157,11 +157,11 @@ test.describe("sender page", () => {
     state.handlers.show_now = () => ({ reveal_id: 55, delivery: "scratch", category: "رسالة" });
     const pushes: Json[] = [];
     await mockBackend(page, state);
-    await page.route("**/functions/v1/push", async (route) => {
+    await page.route("**/functions/v1/couples-push", async (route) => {
       pushes.push(route.request().postDataJSON() as Json);
       await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByRole("button", { name: "⚡ اعرضها دلوقتي" }).click();
     await page.getByRole("button", { name: "تظهرلها دلوقتي؟" }).click();
@@ -174,7 +174,7 @@ test.describe("sender page", () => {
     const state = senderState();
     state.handlers.save_category = () => 1;
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
     await page.getByRole("button", { name: "الأقسام 🗂️" }).or(page.getByRole("tab", { name: "الأقسام 🗂️" })).click();
 
     await expect(page.getByText("⏰ 12 الظهر").first()).toBeVisible();
@@ -196,7 +196,7 @@ test.describe("sender page", () => {
     state.handlers.list_events = () => ({ upcoming: [], all: [ev] });
     state.handlers.save_event = () => 3;
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
     await page.getByRole("tab", { name: /مواعيدنا/ }).or(page.getByRole("button", { name: /مواعيدنا/ })).first().click();
 
     await page.getByRole("button", { name: "تعديل" }).click();
@@ -215,7 +215,7 @@ test.describe("sender page", () => {
   test("a link shared from YouTube opens the add form with it, in the chosen category", async ({ page }) => {
     const state = senderState();
     await mockBackend(page, state);
-    await page.goto("/sender?title=Song&text=" + encodeURIComponent("https://youtu.be/dQw4w9WgXcQ"));
+    await page.goto("/send?title=Song&text=" + encodeURIComponent("https://youtu.be/dQw4w9WgXcQ"));
 
     await expect(page.getByText("جالك من الشير — اختار القسم اللي تحطه فيه")).toBeVisible();
     await page.getByRole("button", { name: /أغنية/ }).first().click();
@@ -233,7 +233,7 @@ test.describe("sender page", () => {
         id: 1, kind: "daily", reveal_date: "2026-12-01", opened_at: "2026-12-01T12:00:00Z", comments: [] } }),
     ]);
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByPlaceholder(/اكتب الرسالة/).fill("https://youtu.be/dQw4w9WgXcQ?si=abc");
     await expect(page.getByText("⚠️ فيه حاجة متكررة — تقدر تضيفها عادي")).toBeVisible();
@@ -250,7 +250,7 @@ test.describe("sender page", () => {
         banner: null,
         items: [
           {
-            id: 31, kind: "daily", reveal_date: "2026-12-11", opened_at: "2026-12-11T12:00:00Z", favorite: true,
+            id: 31, kind: "daily", reveal_date: "2026-12-11", opened_at: "2026-12-11T12:00:00Z", favorite: true, from_me: true,
             category: { id: 1, name: "رسالة", emoji: "💌", delivery: "scratch", card_title: null },
             body: "وحشتيني", url: null, meta: null, image_path: null, is_fallback: false,
             comments: [{ id: 1, author: "receiver", body: "وانت كمان 🥹", created_at: "2026-12-11T12:05:00Z" }],
@@ -259,20 +259,18 @@ test.describe("sender page", () => {
       },
     ];
     await mockBackend(page, state);
-    await page.goto("/sender?memory=31");
+    await page.goto("/archive?memory=31");
 
-    await expect(page.getByRole("tab", { name: "ذكرياتنا 🤍" })).toHaveAttribute("aria-selected", "true");
     const focused = page.locator("[data-focused]");
     await expect(focused).toContainText("وحشتيني");
     await expect(focused).toContainText("وانت كمان 🥹");
-    await expect(focused.getByLabel("في المفضلة")).toBeVisible();
-    await expect(page.getByPlaceholder(/اكتبي كومنت/)).toHaveCount(0); // read-only for the sender
+    await expect(focused.getByText("❤️ عجبته")).toBeVisible();
   });
 
   test("a repeated card is marked and can be removed from the box", async ({ page }) => {
     const state = senderState([item({ id: 8, body: "وحشتيني" })]);
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.getByRole("radio", { name: "كذا واحدة" }).click();
     await page.getByPlaceholder(/./).first().fill("جديدة خالص\n\nوحشتيني\n\nكمان واحدة");
@@ -287,7 +285,7 @@ test.describe("sender page", () => {
     const state = senderState();
     state.handlers.unfurl = () => ({ title: "فيديو حلو", image_path: "links/x.jpg" });
     await mockBackend(page, state);
-    await page.goto("/sender");
+    await page.goto("/send");
 
     await page.locator("textarea").fill("https://www.tiktok.com/@a/video/1");
     await page.getByRole("button", { name: "ضيف", exact: true }).click();

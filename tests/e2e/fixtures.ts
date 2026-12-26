@@ -45,8 +45,35 @@ export function emptyToday(over: Partial<Json> = {}): Json {
  * Mocks Supabase RPCs, the push edge function, YouTube/noembed, and the Web Push
  * API so the receiver gate can be passed with granted notifications.
  */
-export async function mockBackend(page: Page, state: MockState, opts: { notifications?: "granted" | "default" } = {}) {
+export const ME = { id: "00000000-0000-0000-0000-00000000000a", name: "ياسر", code: "ABC234" };
+export const PARTNER = { id: "00000000-0000-0000-0000-00000000000b", name: "سارة" };
+
+/** whoami: linked to سارة unless a test says otherwise */
+export function whoami(over: Partial<Json> = {}): Json {
+  return { me: ME, partner: PARTNER, pair_id: 1, incoming: [], outgoing: [], ...over };
+}
+
+export async function mockBackend(
+  page: Page,
+  state: MockState,
+  opts: { notifications?: "granted" | "default"; signedIn?: boolean } = {},
+) {
   const permission = opts.notifications ?? "granted";
+
+  // a signed-in Supabase session (supabase-js reads it from localStorage)
+  if (opts.signedIn !== false) {
+    await page.addInitScript((user) => {
+      const session = {
+        access_token: "test-access-token",
+        refresh_token: "test-refresh-token",
+        token_type: "bearer",
+        expires_in: 3600 * 24,
+        expires_at: Math.floor(Date.now() / 1000) + 3600 * 24,
+        user: { id: user.id, aud: "authenticated", role: "authenticated", email: "yasser@x.test", app_metadata: {}, user_metadata: {} },
+      };
+      localStorage.setItem("sb-mock-auth-token", JSON.stringify(session));
+    }, ME);
+  }
 
   await page.addInitScript((perm) => {
     const fakeSub = {
@@ -102,6 +129,7 @@ export async function mockBackend(page: Page, state: MockState, opts: { notifica
       const c = all.find((x) => x.id === id);
       body = { ...c, ...state.contents[id], opened_at: new Date().toISOString(), first_open: true };
     } else if (fn === "get_archive") body = state.archive;
+    else if (fn === "whoami") body = whoami();
     else if (fn === "add_comment")
       body = { id: Date.now(), author: "receiver", body: args.p_body, created_at: new Date().toISOString() };
     else if (fn === "save_push_subscription") body = null;
@@ -110,7 +138,7 @@ export async function mockBackend(page: Page, state: MockState, opts: { notifica
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
 
-  await page.route("**/functions/v1/push", (route) =>
+  await page.route("**/functions/v1/couples-push", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: '{"sent":0}' }),
   );
   await page.route("https://www.tiktok.com/oembed**", (route) => route.fulfill({ status: 404, body: "" }));

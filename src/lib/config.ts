@@ -1,5 +1,12 @@
-/** The person this app is for. */
-export const RECEIVER_NAME = "سارة";
+/** The partner's name (live binding: set once the account is loaded). */
+export let RECEIVER_NAME = "شريكك";
+
+export function setPartnerName(name: string | null | undefined) {
+  RECEIVER_NAME = name?.trim() || "شريكك";
+}
+
+/** Home-screen name; the in-app title becomes the partner's name. */
+export const APP_NAME = "رسايلنا 💌";
 
 /** Shown at the top when the sender hasn't added any "banner" sentences yet. */
 export const DEFAULT_QUOTES = [

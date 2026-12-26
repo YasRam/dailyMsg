@@ -151,7 +151,13 @@ function MemoryCard({ item, role, focused }: { item: Card; role: Role; focused: 
       <CardContent body={item.body} url={item.url} meta={item.meta} imagePath={item.image_path} />
       {role === "receiver" ? (
         <>
-          <FavoriteButton revealId={item.id} initial={Boolean(item.favorite)} />
+          {item.from_me ? (
+            <p className="text-xs text-stone-400">
+              انت بعتها {item.favorite && "· ❤️ عجبته"}
+            </p>
+          ) : (
+            <FavoriteButton revealId={item.id} initial={Boolean(item.favorite)} />
+          )}
           <CommentBox revealId={item.id} categoryName={item.category.name} initial={item.comments} />
         </>
       ) : (

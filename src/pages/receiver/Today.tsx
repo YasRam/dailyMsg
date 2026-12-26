@@ -6,6 +6,8 @@ import { RevealableCard } from "../../components/RevealableCard";
 import { Countdown } from "../../components/Countdown";
 import { QuoteBanner } from "../../components/QuoteBanner";
 import { FullScreenSpinner } from "../../components/Layout";
+import { useAccount } from "../../lib/account";
+import { Link } from "react-router";
 
 /** "عندك النهارده ٣ رسايل مهمة تبيّن حبي ليكي" with correct Arabic counting. */
 function headline(count: number) {
@@ -22,6 +24,26 @@ function headline(count: number) {
 }
 
 export function Today() {
+  const account = useAccount();
+  if (account.data && !account.data.partner) return <NotLinked />;
+  return <TodayLinked />;
+}
+
+/** before linking: nothing to receive yet */
+function NotLinked() {
+  return (
+    <div className="flex flex-col items-center gap-4 py-12 text-center">
+      <span className="text-6xl">💞</span>
+      <p className="font-display text-3xl text-stone-800">لسه مش مربوط بحد</p>
+      <p className="text-stone-500">اتربط باللي بتحبه عشان تبعتوا لبعض. وتقدر تجهّز كروت من دلوقتي من «ابعت».</p>
+      <Link to="/account" className="rounded-2xl bg-brand-600 px-6 py-3 font-bold text-white">
+        اتربط دلوقتي
+      </Link>
+    </div>
+  );
+}
+
+function TodayLinked() {
   const queryClient = useQueryClient();
   // re-check every few minutes so a card released at its time shows up while the page is open
   const today = useQuery({ queryKey: ["today"], queryFn: api.getToday, refetchInterval: 5 * 60_000 });

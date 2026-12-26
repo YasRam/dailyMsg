@@ -47,6 +47,7 @@ export function CommentBox({ revealId, categoryName, initial }: CommentBoxProps)
         <ul className="flex flex-col gap-2">
           {comments.map((c) => (
             <li key={c.id} className="animate-rise rounded-2xl rounded-tr-sm bg-brand-50 px-4 py-2">
+              {c.author_name && <p className="text-[11px] font-bold text-brand-700">{c.author_name}</p>}
               <CommentBody body={c.body} />
               <time className="text-[11px] text-stone-400" dateTime={c.created_at}>
                 {formatDateTime(c.created_at)}
