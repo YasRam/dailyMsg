@@ -131,3 +131,20 @@ src/
   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres npm run test:db
   ```
 - على GitHub: كل push على `main` بيشغّل التلاتة تلقائي (`.github/workflows/tests.yml`).
+
+---
+
+## نسخة الحسابات (branch `accounts`) — https://rasayelna.vercel.app
+
+نسخة منفصلة لأي اتنين: تسجيل دخول (جوجل أو إيميل وباسورد، من غير أي إيميلات)، ربط بشخص واحد
+بلينك دعوة أو بكوده + قبول، وكل واحد يبعت للتاني من أقسامه هو. «مواعيدنا» و«ذكرياتنا» مشتركين،
+والاتنين يعلّقوا على أي كارت.
+
+- **الداتا:** schema لوحدها `couples` في نفس مشروع Supabase (`supabase/migrations/20261226100000_couples.sql`).
+  موقع سارة (schema `public`) مش بيتلمس. الـ schema لازم تبقى في Data API → Exposed schemas.
+- **الإشعارات:** edge function `couples-push` (verify JWT مقفول، بتتأكد من المستخدم بنفسها) + cron
+  `couples-push-tick` كل ربع ساعة. secret: `COUPLES_APP_URL`.
+- **Vercel:** مشروع `rasayelna`، الـ production branch = `accounts`.
+- **Auth:** Sign-ups مفتوحة، Confirm email مقفول. لجوجل: OAuth client من Google Cloud، و redirect
+  `https://tdqourghmnsxzonscgmy.supabase.co/auth/v1/callback`.
+- **اختبارات:** `tests/db/couples.sql` (ربط، خصوصية، فك الربط) و `tests/e2e/accounts.spec.ts`.
