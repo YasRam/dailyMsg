@@ -87,6 +87,10 @@ export function Login({ returnTo = "/", invitedBy }: { returnTo?: string; invite
           {mode === "signin" ? "ادخل" : "اعمل حساب"}
         </button>
       </form>
+
+      <p className="text-center text-xs text-stone-400">
+        <a href="/privacy.html" className="underline">سياسة الخصوصية</a> · <a href="/terms.html" className="underline">شروط الاستخدام</a>
+      </p>
     </div>
   );
 }
