@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import type { Role } from "../lib/api";
 import { APP_NAME, RECEIVER_NAME } from "../lib/config";
 import { useAccount } from "../lib/account";
@@ -14,6 +14,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 /** accounts version: one app for both people — the title is the partner's name */
 export function Layout({ role, children }: { role: Role; children: ReactNode }) {
   const account = useAccount();
+  const { pathname } = useLocation();
   const partner = account.data?.partner;
   const pending = account.data?.incoming.length ?? 0;
   return (
@@ -21,7 +22,7 @@ export function Layout({ role, children }: { role: Role; children: ReactNode }) 
       <header className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="font-display text-3xl text-brand-700">{partner ? `لـ${RECEIVER_NAME} 💌` : APP_NAME}</h1>
-          <GuideButton />
+          <GuideButton pathname={pathname} />
         </div>
         <nav className="flex flex-wrap gap-1.5">
           <NavLink to="/" end className={navClass}>النهارده</NavLink>

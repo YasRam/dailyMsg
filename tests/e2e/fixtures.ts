@@ -56,9 +56,16 @@ export function whoami(over: Partial<Json> = {}): Json {
 export async function mockBackend(
   page: Page,
   state: MockState,
-  opts: { notifications?: "granted" | "default"; signedIn?: boolean } = {},
+  opts: { notifications?: "granted" | "default"; signedIn?: boolean; freshGuide?: boolean } = {},
 ) {
   const permission = opts.notifications ?? "granted";
+
+  // the first-visit guide would cover the page: mark it seen unless a test wants it
+  if (!opts.freshGuide) {
+    await page.addInitScript(() => {
+      for (const p of ["/", "/archive", "/send", "/account"]) localStorage.setItem(`guide-seen:${p}`, "1");
+    });
+  }
 
   // a signed-in Supabase session (supabase-js reads it from localStorage)
   if (opts.signedIn !== false) {

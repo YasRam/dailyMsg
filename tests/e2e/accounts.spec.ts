@@ -102,15 +102,32 @@ test.describe("accounts", () => {
     expect(state.calls.find((c) => c.fn === "accept_invite")?.args).toEqual({ p_token: "tok123" });
   });
 
-  test("the guide explains the app", async ({ page }) => {
-    await mockBackend(page, newState());
+  test("first visit to a page opens its guide; the whole guide can be replayed", async ({ page }) => {
+    await mockBackend(page, newState(), { freshGuide: true });
     await page.goto("/");
-    await page.getByRole("button", { name: "إزاي التطبيق شغال؟" }).click();
     const guide = page.getByRole("dialog", { name: "إزاي التطبيق شغال؟" });
-    await expect(guide).toContainText("الربط");
-    await expect(guide).toContainText("اعرضها دلوقتي");
-    await guide.getByRole("button", { name: "تمام 👍" }).click();
+    await expect(guide).toContainText("دليل الصفحة دي · ١ من ٢");
+    await expect(guide.getByRole("heading")).toContainText("النهارده");
+    await guide.getByRole("button", { name: "التالي" }).click();
+    await expect(guide.getByRole("heading")).toContainText("الإشعارات");
+
+    await guide.getByRole("button", { name: "شغّل الدليل كله من الأول" }).click();
+    await expect(guide).toContainText("الدليل كله · ١ من ٩");
+    await expect(guide.getByRole("heading")).toContainText("الربط");
+    await guide.getByRole("button", { name: "إغلاق" }).click();
     await expect(guide).toHaveCount(0);
+
+    // seen → not again on this page, but the next page has its own
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /لـ/ })).toBeVisible();
+    await expect(guide).toHaveCount(0);
+    await page.getByRole("link", { name: "ذكرياتنا" }).click();
+    await expect(guide.getByRole("heading")).toContainText("ذكرياتنا");
+
+    // and the ؟ button replays this page's guide
+    await guide.getByRole("button", { name: "تمام 👍" }).click();
+    await page.getByRole("button", { name: "إزاي التطبيق شغال؟" }).click();
+    await expect(guide).toContainText("دليل الصفحة دي");
   });
 
   test("a category can be deleted after confirming", async ({ page }) => {
