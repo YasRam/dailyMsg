@@ -3,7 +3,7 @@ import { DEFAULT_QUOTES } from "../lib/config";
 import { dayIndex } from "../lib/date";
 import { mediaUrl } from "../lib/media";
 
-/** The day's sentence (bottom of Sara's page and in ذكرياتنا). */
+/** The day's sentence (bottom of the receiver's page and in ذكرياتنا). */
 export function QuoteBanner({ banner }: { banner: Banner | null; tone?: "night" | "paper" }) {
   const body = banner ? banner.body : DEFAULT_QUOTES[dayIndex() % DEFAULT_QUOTES.length];
   const emoji = banner?.emoji ?? "✨";

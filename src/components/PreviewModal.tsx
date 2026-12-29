@@ -12,7 +12,7 @@ interface PreviewModalProps {
   onClose: () => void;
 }
 
-/** Shows an item exactly as Sara will see it — nothing is saved or marked opened. */
+/** Shows an item exactly as the partner will see it — nothing is saved or marked opened. */
 export function PreviewModal({ item, category, onClose }: PreviewModalProps) {
   const [round, setRound] = useState(0); // "scratch again" remounts the card
 

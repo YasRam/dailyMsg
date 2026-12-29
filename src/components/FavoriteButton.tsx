@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorText } from "../lib/api";
 
-/** Sara's ❤️ on a card she has opened — favourites can be filtered in ذكرياتنا. */
+/** The receiver's ❤️ on a card they opened — favourites can be filtered in ذكرياتنا. */
 export function FavoriteButton({ revealId, initial }: { revealId: number; initial: boolean }) {
   const queryClient = useQueryClient();
   const [on, setOn] = useState(initial);

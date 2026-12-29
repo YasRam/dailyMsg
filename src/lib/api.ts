@@ -12,7 +12,7 @@ export interface CategoryRef {
   card_title?: string | null;
 }
 
-/** Title above a card on Sara's page (custom, or "<emoji> <name> النهارده"). */
+/** Title above a card on the receiver's page (custom, or "<emoji> <name> النهارده"). */
 export const cardTitle = (c: CategoryRef) => c.card_title?.trim() || `${c.emoji} ${c.name} النهارده`;
 
 export interface Comment {
@@ -176,7 +176,7 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 }
 
 export const api = {
-  // Sara
+  // what I received
   getToday: () => rpc<TodayState>("get_today"),
   openReveal: (id: number) => rpc<Card & { first_open: boolean }>("open_reveal", { p_reveal_id: id }),
   claimBonus: (categoryId: number) => rpc<Card>("claim_bonus", { p_category_id: categoryId }),

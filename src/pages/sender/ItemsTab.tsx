@@ -7,6 +7,7 @@ import { AddItemsForm } from "./AddItemsForm";
 import { ItemRow, itemMeta } from "./ItemRow";
 import { SortableQueue } from "./SortableQueue";
 import { clearSharedParams, readSharedText } from "../../lib/share";
+import { RECEIVER_NAME } from "../../lib/config";
 
 function group(items: Item[]) {
   const waiting: Item[] = [];
@@ -124,7 +125,7 @@ function Stats({ category }: { category: Category }) {
   if (category.delivery === "banner") {
     return (
       <p className="rounded-2xl bg-white px-4 py-3 text-sm text-stone-500 shadow-sm">
-        الجمل دي بتظهر فوق في صفحة سارة على طول، واحدة كل يوم بالدور. لو حطيت تاريخ، الجملة دي هتظهر اليوم ده بس.
+        {`الجمل دي بتظهر في صفحة ${RECEIVER_NAME} على طول، واحدة كل يوم بالدور.`} لو حطيت تاريخ، الجملة دي هتظهر اليوم ده بس.
       </p>
     );
   }
@@ -167,7 +168,7 @@ function BonusCard({ category }: { category: Category }) {
       <div>
         <h3 className="font-bold">🎁 {category.name} زيادة</h3>
         <p className="text-sm text-stone-500">
-          {category.unused_bonus ? `فيه ${category.unused_bonus} مستنية تتفتح` : "يظهر لسارة زرار «فيه واحدة زيادة»"}
+          {category.unused_bonus ? `فيه ${category.unused_bonus} مستنية تتفتح` : `يظهر لـ${RECEIVER_NAME} زرار «فيه واحدة زيادة»`}
         </p>
       </div>
       <button

@@ -70,7 +70,7 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     (async () => {
-      // Sara's app ("/") and the sender app ("/sender") share this worker: reuse a window of the same app only.
+      // one app: reuse an open window (the old split "/" vs "/sender" check still holds: "/send" is not "/sender")
       const windows = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })) as WindowClient[];
       const client = windows.find((c) => isSender(c.url) === isSender(target));
       // focus() first: the click's permission to bring a window up expires if we wait for a navigation

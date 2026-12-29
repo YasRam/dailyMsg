@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, cardTitle, errorText, type Category, type Delivery } from "../../lib/api";
 import { FullScreenSpinner } from "../../components/Layout";
 import { ConfirmButton } from "../../components/ConfirmButton";
+import { RECEIVER_NAME } from "../../lib/config";
 
 const DELIVERY: Record<Delivery, { label: string; hint: string }> = {
   scratch: { label: "كارت تخربشه", hint: "يظهرلها كارت كل يوم في الأبلكيشن" },
@@ -163,7 +164,7 @@ function CategoryForm({ category, onDone }: { category?: Category; onDone?: () =
 
       {delivery !== "banner" && (
         <label className="flex flex-col gap-1 text-xs text-stone-500">
-          العنوان اللي فوق الكارت عند سارة
+          {`العنوان اللي فوق الكارت عند ${RECEIVER_NAME}`}
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}

@@ -7,6 +7,7 @@ import { cairoDate, formatDay } from "../../lib/date";
 import { deleteImage, uploadImage } from "../../lib/media";
 import { findDuplicates } from "../../lib/duplicates";
 import { fetchLinkMeta, fetchYouTubeMeta, getYouTubeId, youTubeThumbnail } from "../../lib/youtube";
+import { RECEIVER_NAME } from "../../lib/config";
 
 type Mode = "single" | "multi";
 
@@ -93,7 +94,7 @@ export function AddItemsForm({
     const cat = categories.data?.find((c) => c.id === it.category_id);
     const inCat = cat && cat.id !== category.id ? ` في «${cat.name}»` : "";
     if (it.reveal?.opened_at) return `اتبعتت قبل كده${inCat} (${formatDay(it.reveal.reveal_date)})`;
-    if (it.reveal) return `ظاهرة عندها دلوقتي${inCat}`;
+    if (it.reveal) return `ظاهرة عند ${RECEIVER_NAME} دلوقتي${inCat}`;
     if (it.scheduled_for) return `متجدولة${inCat} يوم ${formatDay(it.scheduled_for)}`;
     return `موجودة في الطابور${inCat}`;
   };

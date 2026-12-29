@@ -8,6 +8,7 @@ import { CommentBox } from "./CommentBox";
 import { CommentBody } from "./CommentBody";
 import { QuoteBanner } from "./QuoteBanner";
 import { FavoriteButton } from "./FavoriteButton";
+import { RECEIVER_NAME } from "../lib/config";
 
 type Role = "sender" | "receiver";
 
@@ -165,7 +166,7 @@ function MemoryCard({ item, role, focused }: { item: Card; role: Role; focused: 
           <ul className="flex w-full flex-col gap-2 border-t border-brand-50 pt-4 text-start">
             {item.comments.map((c) => (
               <li key={c.id} className="rounded-2xl rounded-tr-sm bg-white px-4 py-2">
-                <p className="text-[11px] font-bold text-brand-700">💬 سارة</p>
+                <p className="text-[11px] font-bold text-brand-700">💬 {c.author_name ?? RECEIVER_NAME}</p>
                 <CommentBody body={c.body} />
                 <time className="text-[11px] text-stone-400" dateTime={c.created_at}>
                   {formatDateTime(c.created_at)}

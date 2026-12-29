@@ -6,6 +6,7 @@ import { daysLeftText, formatFullDate } from "../../lib/date";
 import { FullScreenSpinner } from "../../components/Layout";
 import { Countdown } from "../../components/Countdown";
 import { ConfirmButton } from "../../components/ConfirmButton";
+import { RECEIVER_NAME } from "../../lib/config";
 
 export function EventsTab() {
   const queryClient = useQueryClient();
@@ -29,7 +30,7 @@ export function EventsTab() {
       <Countdown events={upcoming} tone="light" />
       <EventForm />
       <p className="text-xs text-stone-500">
-        🔔 العد التنازلي بيظهر لسارة، والإشعار بيوصلكم انتو الاتنين، من قبل كل ميعاد بالمدة اللي تختارها (العادي ١٠ أيام)، وكمان يوم الميعاد نفسه الساعة ١٠ الصبح.
+        🔔 العد التنازلي والإشعار بيوصلوا لكم انتو الاتنين، من قبل كل ميعاد بالمدة اللي تختارها (العادي ١٠ أيام)، وكمان يوم الميعاد نفسه الساعة ١٠ الصبح.
       </p>
       <ul className="flex flex-col gap-3">
         {all.map((e) => {
@@ -125,7 +126,7 @@ function EventForm({ event, onDone }: { event?: EventRow; onDone?: () => void })
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={80}
-          placeholder="مثلاً: عيد ميلاد سارة، أول خروجة، الخطوبة"
+          placeholder={`مثلاً: عيد ميلاد ${RECEIVER_NAME}، أول خروجة، الخطوبة`}
           className="min-w-0 flex-1 rounded-xl border border-stone-200 px-3 py-2 outline-none focus:border-brand-500"
         />
       </div>
