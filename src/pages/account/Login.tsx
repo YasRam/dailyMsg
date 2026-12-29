@@ -90,6 +90,8 @@ export function Login({ returnTo = "/", invitedBy }: { returnTo?: string; invite
 
       <p className="text-center text-xs text-stone-400">
         <a href="/privacy.html" className="underline">سياسة الخصوصية</a> · <a href="/terms.html" className="underline">شروط الاستخدام</a>
+        <br />
+        من <a href="https://tutelalabs.ai/" target="_blank" rel="noreferrer" className="underline">Tutela Labs</a>
       </p>
     </div>
   );

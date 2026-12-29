@@ -232,6 +232,13 @@ function GuideDialog({
           </button>
         </div>
 
+        <p className="text-center text-xs text-stone-400">
+          رسايلنا من{" "}
+          <a href="https://tutelalabs.ai/" target="_blank" rel="noreferrer" className="underline">
+            Tutela Labs
+          </a>
+        </p>
+
         {!isAll && (
           <button type="button" onClick={onAll} className="self-center text-sm text-brand-700 underline">
             شغّل الدليل كله من الأول

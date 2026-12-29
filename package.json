@@ -2,6 +2,7 @@
   "name": "daily-messages",
   "private": true,
   "version": "1.0.0",
+  "author": "Tutela Labs <support@tutelalabs.com> (https://tutelalabs.ai)",
   "type": "module",
   "scripts": {
     "dev": "vite",
